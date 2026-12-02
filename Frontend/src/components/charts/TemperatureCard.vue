@@ -15,7 +15,7 @@ function handleToggle() {
 </script>
 
 <template>
-  <MonitorCard label="Temperatuur" unit="°C" tone="white">
+  <MonitorCard label="Temp" unit="°C" tone="white">
     <div
       :role="preview ? undefined : 'button'"
       :tabindex="preview ? undefined : 0"
