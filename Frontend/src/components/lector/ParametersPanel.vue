@@ -10,6 +10,7 @@ import { useParameterStore } from "../../stores/ParameterStore.ts";
 import Spo2ControlCard from "./parameters/Spo2ControlCard.vue";
 import CapnoRespControlCard from "./parameters/CapnoRespControlCard.vue";
 import type { CapnoRespMode } from "../../types/lector";
+import BloodPressureControlCard from "./parameters/BloodPressureControlCard.vue";
 
 const store = useParameterStore();
 
@@ -110,6 +111,15 @@ function updateParam<K extends keyof Parameters>(
         :out-of-range="outOfRangeKey === 'spo2'"
         @update:model-value="updateParam('spo2', $event)"
         @out-of-range="handleOutOfRange('spo2')"
+      />
+
+      <BloodPressureControlCard
+        :systolic="props.parameters.sysIbp"
+        :diastolic="props.parameters.diasIbp"
+        :horizontal="expanded"
+        @update:systolic="updateParam('sysIbp', $event)"
+        @update:diastolic="updateParam('diasIbp', $event)"
+        @out-of-range="handleOutOfRange('sysIbp')"
       />
 
       <CapnoRespControlCard
