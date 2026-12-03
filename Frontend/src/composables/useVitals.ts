@@ -1,7 +1,9 @@
 import { ref, watch } from "vue";
 import api from "../services/refreshService.ts";
 import { connected, subscribeTopic } from "../services/stompClient.ts";
+
 import type { VitalsResponse } from "../types/vitals";
+export type { VitalsResponse } from "../types/vitals";
 
 const VITALS_URL = "/vitals";
 const VITALS_TOPIC = "/topic/vitals";
@@ -15,8 +17,9 @@ function normalize(v: VitalsResponse): VitalsResponse {
         etco2: Math.round(v.etco2),
         respRate: Math.round(v.respRate),
         ampScale: v.ampScale,
-        sysBp: Math.round(v.sysBp),
-        diasBp: Math.round(v.diasBp),
+        sysIbp: Math.round(v.sysIbp),
+        diasIbp: Math.round(v.diasIbp),
+        temperature: v.temperature,
     };
 }
 

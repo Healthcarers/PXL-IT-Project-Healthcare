@@ -35,7 +35,7 @@ function handleToggle(): void {
         preview ? 'text-[46px]' : 'text-[clamp(20px,4vh,56px)]',
         { 'opacity-[0.35]': !isActive },
       ]">
-        {{ !isActive || vitals?.sysBp == null || vitals?.diasBp == null ? '--' : `${vitals.sysBp}/${vitals.diasBp}` }}
+        {{ !isActive || vitals?.sysIbp == null || vitals?.diasIbp == null ? '--' : `${vitals.sysIbp}/${vitals.diasIbp}` }}
       </span>
     </div>
   </MonitorCard>
