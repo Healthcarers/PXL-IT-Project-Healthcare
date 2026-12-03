@@ -4,6 +4,7 @@ export interface VitalsResponse {
   etco2: number;
   respRate: number;
   ampScale: number;
-  sysBp: number;
-  diasBp: number;
+  sysIbp: number;
+  diasIbp: number;
+  temperature: number;
 }

@@ -28,8 +28,8 @@ onBeforeUnmount(() => {
 
 function currentNibp(): NibpValue | null {
   const v = vitals.value;
-  if (v?.sysBp == null || v?.diasBp == null) return null;
-  return { sys: v.sysBp, dias: v.diasBp };
+  if (v?.sysIbp == null || v?.diasIbp == null) return null;
+  return { sys: v.sysIbp, dias: v.diasIbp };
 }
 
 const shown = computed(() =>

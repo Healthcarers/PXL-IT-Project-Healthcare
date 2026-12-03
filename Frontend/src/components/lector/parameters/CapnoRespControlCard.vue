@@ -50,15 +50,12 @@ const isOutOfRange = computed(() => {
 function updateCurrentValue(nextValue: number) {
   if (mode.value === "etco2") {
     emit("update:etco2", nextValue);
-    handleChange(nextValue);
   } else {
     emit("update:respRate", nextValue);
-    handleChange(nextValue);
   }
 }
 
 async function handleChange(value: number) {
-  console.log(mode.value, value);
   await store.changeParameters(mode.value, value);
 }
 
@@ -99,6 +96,7 @@ function stepBy(delta: number) {
           "
           @update:model-value="updateCurrentValue"
           @out-of-range="emit('out-of-range', mode)"
+          @release="handleChange"
         />
       </div>
 

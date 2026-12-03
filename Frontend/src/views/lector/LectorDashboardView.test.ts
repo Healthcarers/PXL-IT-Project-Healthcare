@@ -164,8 +164,9 @@ describe("LectorDashboardView.vue", () => {
             etco2: 38,
             respRate: 15,
             ampScale: 1.0,
-            sysBp: 120,
-            diasBp: 80,
+            sysIbp: 120,
+            temperature: 36.5,
+            diasIbp: 80,
           },
         });
       }
