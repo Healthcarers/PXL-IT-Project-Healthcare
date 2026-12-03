@@ -8,6 +8,8 @@ import {
 import HeartRateControlCard from "./parameters/HeartRateControlCard.vue";
 import { useParameterStore } from "../../stores/ParameterStore.ts";
 import Spo2ControlCard from "./parameters/Spo2ControlCard.vue";
+import CapnoRespControlCard from "./parameters/CapnoRespControlCard.vue";
+import type { CapnoRespMode } from "../../types/lector";
 
 const store = useParameterStore();
 
@@ -31,6 +33,12 @@ onMounted(async () => {
 });
 
 const outOfRangeKey = ref<ParameterKey | null>(null);
+
+const capnoOutOfRangeMode = computed<CapnoRespMode | null>(() => {
+  if (outOfRangeKey.value === "etco2") return "etco2";
+  if (outOfRangeKey.value === "respRate") return "respRate";
+  return null;
+});
 
 const activeErrorMessage = computed<string | null>(() => {
   if (!outOfRangeKey.value) return null;
@@ -102,6 +110,16 @@ function updateParam<K extends keyof Parameters>(
         :out-of-range="outOfRangeKey === 'spo2'"
         @update:model-value="updateParam('spo2', $event)"
         @out-of-range="handleOutOfRange('spo2')"
+      />
+
+      <CapnoRespControlCard
+        :etco2="parameters.etco2"
+        :resp-rate="parameters.respRate"
+        :horizontal="expanded"
+        :out-of-range-mode="capnoOutOfRangeMode"
+        @update:etco2="updateParam('etco2', $event)"
+        @update:resp-rate="updateParam('respRate', $event)"
+        @out-of-range="handleOutOfRange($event)"
       />
     </div>
   </section>
