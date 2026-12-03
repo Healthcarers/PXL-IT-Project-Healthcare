@@ -50,12 +50,11 @@ function stepBy(delta: number) {
 <template>
   <article
     aria-label="Bloeddruk"
-    class="rounded-2xl border bg-[#141418] p-4 transition-colors sm:p-5"
+    class="w-full min-w-0 rounded-2xl border bg-[#141418] p-4 transition-colors sm:p-5"
     :class="isOutOfRange ? 'border-[#ef4444]' : 'border-[#25252d]'"
   >
     <div
-      class="flex h-full gap-4"
-      :class="horizontal ? 'flex-row items-center' : 'flex-col justify-between'"
+      class="flex h-full min-w-0 flex-col justify-between gap-4"
     >
       <div class="flex justify-center">
         <RotaryDialGauge
@@ -70,21 +69,20 @@ function stepBy(delta: number) {
           @release="handleChange"
         />
       </div>
-      <div class="flex min-w-0 flex-1 flex-col justify-center">
-        <div class="flex items-baseline gap-1.5">
+      <div class="flex min-w-0 w-full flex-1 flex-col items-center justify-center text-center">
+        <div class="flex items-baseline justify-center gap-1.5">
           <span class="text-sm font-bold text-[#ef4444]">Bloeddruk</span>
           <span class="text-xs text-[#8e8e99]">{{ bounds.unit }}</span>
         </div>
         <div
-          class="mt-1.5 flex gap-3"
-          :class="horizontal ? 'flex-col items-start' : 'items-center justify-between'"
+          class="mt-1.5 flex min-w-0 flex-col items-center gap-2"
         >
-          <div data-testid="blood-pressure-value" class="flex items-center text-3xl font-extrabold leading-none tabular-nums sm:text-4xl">
+          <div data-testid="blood-pressure-value" class="flex min-w-0 items-center text-3xl font-extrabold leading-none tabular-nums sm:text-4xl">
             <button
               type="button"
               aria-label="Systolische bloeddruk selecteren"
               :aria-pressed="activeTarget === 'systolic'"
-              class="cursor-pointer rounded px-1 text-[#ef4444] hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#ef4444]"
+              class="cursor-pointer rounded px-0.5 text-[#ef4444] hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#ef4444]"
               :class="activeTarget === 'systolic' ? 'border-2 border-[#ef4444]' : ''"
               @click="activeTarget = 'systolic'"
             >{{ systolic }}</button>
@@ -93,12 +91,12 @@ function stepBy(delta: number) {
               type="button"
               aria-label="Diastolische bloeddruk selecteren"
               :aria-pressed="activeTarget === 'diastolic'"
-              class="cursor-pointer rounded px-1 text-[#ef4444] hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#ef4444]"
+              class="cursor-pointer rounded px-0.5 text-[#ef4444] hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#ef4444]"
               :class="activeTarget === 'diastolic' ? 'border-2 border-[#ef4444]' : ''"
               @click="activeTarget = 'diastolic'"
             >{{ diastolic }}</button>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex shrink-0 items-center gap-2">
             <button
               type="button"
               :aria-label="`${activeTarget === 'systolic' ? 'Systolische' : 'Diastolische'} bloeddruk verlagen`"
@@ -113,7 +111,6 @@ function stepBy(delta: number) {
             >+</button>
           </div>
         </div>
-        <span class="text-xs text-[#8e8e99]">NIBP · {{ bounds.rangeLabel }}</span>
       </div>
     </div>
   </article>
