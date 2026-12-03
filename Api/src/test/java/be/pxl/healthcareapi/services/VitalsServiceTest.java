@@ -178,7 +178,7 @@ public class VitalsServiceTest {
         applyUpdatesTo(current);
         assertThatThrownBy(() -> service().update(request))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("sysBp");
+                .hasMessageContaining("sysIbp");
         verifyNoInteractions(messaging);
     }
 }
