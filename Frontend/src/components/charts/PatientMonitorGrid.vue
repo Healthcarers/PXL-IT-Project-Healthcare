@@ -17,11 +17,12 @@ withDefaults(defineProps<{
 
 <template>
   <main
-      class="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_300px] gap-5 p-5 box-border bg-[#050506] text-white"
+      class="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_clamp(180px,22vw,300px)] gap-3 lg:gap-5 overflow-hidden overscroll-contain p-3 sm:p-4 lg:p-5 box-border bg-[#050506] text-white"
   >
     <MonitorChartsWrapper
-      :preview="preview"
-      :show-defibrillator="!preview && showDefibrillator"
+        class="min-h-0"
+        :preview="preview"
+        :show-defibrillator="!preview && showDefibrillator"
     >
       <template #defibrillator>
         <slot name="defibrillator" />
