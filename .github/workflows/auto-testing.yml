@@ -190,6 +190,9 @@ jobs:
           CI: 'true'
           VITE_API_BASE_URL: http://localhost:8090/api
           VITE_WS_BASE_URL: ws://localhost:8090/ws
+          E2E_API_URL: http://localhost:8090/api
+          E2E_LECTOR_EMAIL: lector@test.com
+          E2E_LECTOR_PASSWORD: test1234
           PLAYWRIGHT_JUNIT_OUTPUT_NAME: playwright-junit.xml
         run: npx playwright test --reporter=list,junit
 
