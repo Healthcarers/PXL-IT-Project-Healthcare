@@ -1,60 +1,63 @@
-<script>
-import { connected } from "../services/stompClient.ts";
-import { defineComponent } from "vue";
-import EcgPanel from "../components/charts/EcgPanel.vue";
-import HeartRateCard from "../components/charts/HeartRateCard.vue";
-import SpO2Panel from "../components/charts/SpO2Panel.vue";
-import SpO2Card from "../components/charts/SpO2Card.vue";
-import Etco2Panel from "../components/charts/Etco2Panel.vue";
-import Etco2Card from "../components/charts/Etco2Card.vue";
-import IBPCard from "../components/charts/IBPCard.vue";
+<script setup lang="ts">
+import { computed, onUnmounted, ref } from 'vue';
+import { connected } from '../services/stompClient.ts';
+import PatientMonitorGrid from '../components/charts/PatientMonitorGrid.vue';
+import DefibrillatorPanel from '../components/defibrillator/DefibrillatorPanel.vue';
+import { useMonitorRoom } from '../composables/useMonitorRoom.ts';
+import { useDefibStore } from '../stores/defibStore.ts';
+import { useRoomStore } from '../stores/roomStore.ts';
 
-export default defineComponent({
-  components: {
-    IBPCard, Etco2Card, Etco2Panel, SpO2Card, SpO2Panel, HeartRateCard, EcgPanel },
-  computed: {
-    connected() {
-      return connected.value;
-    },
-  },
+const props = defineProps<{
+  roomCode?: string;
+}>();
+
+const defibStore = useDefibStore();
+const roomStore = useRoomStore();
+const monitorRoom = useMonitorRoom();
+const showDefibrillator = ref(false);
+const effectiveRoomCode = computed(() =>
+  props.roomCode?.trim() || monitorRoom.value || roomStore.currentRoom?.code || undefined,
+);
+
+function toggleDefibrillator(): void {
+  showDefibrillator.value = !showDefibrillator.value;
+}
+
+onUnmounted(() => {
+  defibStore.cancelCharge();
 });
 </script>
 
 <template>
-  <div
-      class="flex h-screen flex-col box-border bg-[#050506] text-white"
-  >
-    <header
-        class="flex h-13 shrink-0 items-center gap-4 border-b border-[#1a1a1d] px-5"
-    >
-      <img
-          src="../assets/pxl_logo.png"
-          alt="PXL Logo"
-          class="h-8 w-auto object-contain"
-      />
+  <div class="flex h-full min-h-0 flex-1 flex-col overflow-hidden box-border bg-[#050506] text-white">
+    <div class="flex h-11 shrink-0 items-center justify-between gap-4 border-b border-[#1a1a1d] px-5">
+      <div class="flex items-center gap-2 text-xs text-[#8b8b94]">
+        <span
+            class="size-2.5 rounded-full"
+            :class="connected ? 'bg-green-500' : 'bg-[#555]'"
+            :title="connected ? 'Connected' : 'Disconnected'"
+        />
+        <span>{{ connected ? 'Live verbonden' : 'Niet verbonden' }}</span>
+      </div>
 
-      <span
-          class="ml-auto size-2.5 rounded-full"
-          :class="connected ? 'bg-green-500' : 'bg-[#555]'"
-          :title="connected ? 'Connected' : 'Disconnected'"
-      />
-    </header>
+      <button
+          type="button"
+          data-testid="toggle-defibrillator"
+          :aria-pressed="showDefibrillator"
+          class="cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors"
+          :class="showDefibrillator
+          ? 'border border-[#383842] bg-[#141418] text-white hover:bg-[#1e1e24]'
+          : 'bg-[#ef4444] text-white hover:bg-[#dc2626]'"
+          @click="toggleDefibrillator"
+      >
+        {{ showDefibrillator ? 'Terug naar monitor' : 'Defibrillator' }}
+      </button>
+    </div>
 
-    <main
-        class="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_300px] gap-5 p-5 box-border"
-    >
-      <section class="flex min-h-0 flex-col gap-3.5 [&>*]:flex-1">
-        <EcgPanel />
-        <SpO2Panel />
-        <Etco2Panel />
-      </section>
-
-      <section class="flex min-h-0 flex-col gap-3.5 [&>*]:flex-1">
-        <HeartRateCard />
-        <SpO2Card />
-        <Etco2Card />
-        <IBPCard />
-      </section>
-    </main>
+    <PatientMonitorGrid :show-defibrillator="showDefibrillator">
+      <template #defibrillator>
+        <DefibrillatorPanel :room-code="effectiveRoomCode" />
+      </template>
+    </PatientMonitorGrid>
   </div>
 </template>

@@ -1,69 +1,64 @@
-import { onUnmounted, ref } from "vue";
+import { ref, watch } from "vue";
 import api from "../services/refreshService.ts";
+import { connected, subscribeTopic } from "../services/stompClient.ts";
+import { monitorTopic, useMonitorRoom } from "./useMonitorRoom";
 
-export interface VitalsResponse {
-    heartRate: number;
-    spo2: number;
-    etco2: number;
-    respRate: number;
-    ampScale: number;
-    sysBloodPressure: number;
-    diasBloodPressure: number;
-}
-
-const VITALS_URL = "/vitals";
-const POLL_INTERVAL_MS = 1000;
-
-const vitals = ref<VitalsResponse | null>(null);
-
-let timer: number | undefined;
-let subscribers = 0;
-let inFlight: Promise<void> | null = null;
-
-async function refresh(): Promise<void> {
-    if (inFlight) return inFlight;
-
-    inFlight = (async () =>  {
-        try {
-            const res = await api.get<VitalsResponse>(VITALS_URL);
-            vitals.value = {
-                heartRate: Math.round(res.data.heartRate),
-                spo2: Math.round(res.data.spo2),
-                etco2: Math.round(res.data.etco2),
-                respRate: Math.round(res.data.respRate),
-                ampScale: res.data.ampScale,
-                sysBloodPressure: Math.round(res.data.sysBloodPressure),
-                diasBloodPressure: Math.round(res.data.diasBloodPressure),
-            };
-        } catch {
-            vitals.value = null;
-        } finally {
-            inFlight = null;
-        }
-    })();
-
-    return inFlight;
-}
-
-function acquire() {
-    subscribers++;
-    if (subscribers === 1) {
-        void refresh();
-        timer = window.setInterval(() => void refresh(), POLL_INTERVAL_MS);
-    }
-}
-
-function release() {
-    subscribers--;
-    if (subscribers === 0 && timer !== undefined) {
-        window.clearInterval(timer);
-        timer = undefined;
-    }
-}
+export type { VitalsResponse } from "../types/vitals";
+import type { VitalsResponse } from "../types/vitals";
 
 export function useVitals() {
-    acquire();
-    onUnmounted(release);
+    const room = useMonitorRoom();
+    const vitals = ref<VitalsResponse | null>(null);
+    const error = ref("");
 
-    return { vitals };
+    watch(
+        [room, connected],
+        async ([code], _, onCleanup) => {
+            let active = true;
+            let receivedMessage = false;
+
+            vitals.value = null;
+            error.value = "";
+
+            const unsubscribe = subscribeTopic<VitalsResponse | { available: false }>(
+                monitorTopic(code, "vitals"),
+                (msg) => {
+                    if (!active) return;
+
+                    receivedMessage = true;
+                    vitals.value = "available" in msg ? null : msg;
+                    error.value = "";
+                }
+            );
+            onCleanup(() => {
+                active = false;
+                unsubscribe();
+            });
+
+            if (!connected.value) return;
+
+            try {
+                const path = code
+                    ? `/rooms/${encodeURIComponent(code)}/vitals`
+                    : "/vitals";
+
+                const response = await api.get<VitalsResponse>(path);
+
+                if (active && !receivedMessage) {
+                    vitals.value = response.data || null;
+                    error.value = "";
+                }
+            } catch (cause) {
+                if (active && !receivedMessage) {
+                    error.value =
+                        "De monitorwaarden konden niet worden opgehaald.";
+
+                    console.error(error.value, cause);
+                }
+            }
+        },
+        { immediate: true }
+    );
+
+    return { vitals, error };
 }

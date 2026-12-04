@@ -61,9 +61,26 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PATCH, "/api/rooms/*/close")
                         .hasRole("LECTOR")
 
+                        .requestMatchers(HttpMethod.GET, "/api/rooms/mine/active")
+                        .hasRole("LECTOR")
+
+                        .requestMatchers("/api/rooms/*/scenario")
+                        .hasRole("LECTOR")
+
+                        .requestMatchers("/api/rooms/*/simulation", "/api/rooms/*/simulation/**")
+                        .hasRole("LECTOR")
+                        .requestMatchers("/api/rooms/*/vitals")
+                        .hasAnyRole("LECTOR", "CURSIST")
+
                         // Roomgegevens bekijken
                         .requestMatchers(HttpMethod.GET, "/api/rooms/**")
                         .permitAll()
+
+                        .requestMatchers(HttpMethod.POST, "/api/defibrillator/shock")
+                        .hasRole("CURSIST")
+
+                        .requestMatchers("/api/scenarios", "/api/scenarios/**")
+                        .hasRole("LECTOR")
 
                         //TODO: replace permitAll() with the commented methods. Kept like this so bruno/postman still works
                         .requestMatchers(HttpMethod.GET, "/api/vitals", "/api/channels").permitAll()//.hasAnyRole("CURSIST", "LECTOR")
