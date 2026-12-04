@@ -79,6 +79,7 @@ public class RoomSimulationService {
     @Transactional
     public State load(String code, UUID userId, UUID scenarioId) {
         Room room = hostRoom(code, userId);
+        if (scenarioId == null) throw new IllegalArgumentException("scenarioId is verplicht");
         var scenario = scenarios.findById(scenarioId)
                 .orElseThrow(() -> new NotFoundException("Scenario niet gevonden: " + scenarioId));
         if (scenario.getStatus() != ScenarioStatus.PUBLISHED) {
@@ -96,6 +97,7 @@ public class RoomSimulationService {
     @Transactional
     public State control(String code, UUID userId, Action action) {
         Room room = hostRoom(code, userId);
+        if (action == null) throw new IllegalArgumentException("action is verplicht");
         RoomSimulationSession session = session(room);
         synchronized (session) {
             applyAction(session, action);
@@ -107,6 +109,7 @@ public class RoomSimulationService {
     @Transactional
     public State updateVitals(String code, UUID userId, VitalsUpdateRequest update) {
         Room room = hostRoom(code, userId);
+        validateVitalsUpdate(update);
         RoomSimulationSession session = session(room);
         synchronized (session) {
             boolean editingPending = session.pendingScenario != null;
@@ -134,6 +137,30 @@ public class RoomSimulationService {
 
     private static double value(Double update, double current) {
         return update == null ? current : update;
+    }
+
+    private static void validateVitalsUpdate(VitalsUpdateRequest update) {
+        if (update == null) throw new IllegalArgumentException("Vitale waarden zijn verplicht");
+        if (update.heartRate() == null && update.spo2() == null && update.respRate() == null
+                && update.etco2() == null && update.ampScale() == null && update.sysIbp() == null
+                && update.diasIbp() == null && update.temperature() == null) {
+            throw new IllegalArgumentException("Minstens één vitale waarde is verplicht");
+        }
+
+        validateRange("heartRate", update.heartRate(), 0, 220);
+        validateRange("spo2", update.spo2(), 10, 100);
+        validateRange("respRate", update.respRate(), 0, 60);
+        validateRange("etco2", update.etco2(), 0, 100);
+        validateRange("ampScale", update.ampScale(), 0.1, 3);
+        validateRange("sysIbp", update.sysIbp(), 0, 300);
+        validateRange("diasIbp", update.diasIbp(), 0, 300);
+        validateRange("temperature", update.temperature(), 20, 45);
+    }
+
+    private static void validateRange(String name, Double value, double min, double max) {
+        if (value != null && (!Double.isFinite(value) || value < min || value > max)) {
+            throw new IllegalArgumentException(name + " moet liggen tussen " + min + " en " + max);
+        }
     }
 
     public Map<String, VitalsSnapshot> snapshots() {

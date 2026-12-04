@@ -20,7 +20,8 @@ const selectedId = ref('')
 const loadingCatalogue = ref(false)
 const now = ref(Date.now())
 let receivedAt = Date.now()
-const requests = createRequestGuard()
+const simulationRequests = createRequestGuard()
+const catalogueRequests = createRequestGuard()
 let clockTimer: ReturnType<typeof setInterval> | undefined
 const unavailable = computed(() => props.disabled || busy.value || !state.value)
 const elapsed = computed(() => {
@@ -46,7 +47,7 @@ function apply(result: RoomSimulation) {
 
 async function refresh() {
   if (busy.value || props.disabled) return
-  const request = requests.begin()
+  const request = simulationRequests.begin()
   try {
     const result = await roomSimulationService.get(props.code)
     if (request.isCurrent()) apply(result)
@@ -57,8 +58,8 @@ async function refresh() {
 
 async function control(action: SimulationAction) {
   if (unavailable.value) return
-  requests.invalidate()
-  const request = requests.begin()
+  simulationRequests.invalidate()
+  const request = simulationRequests.begin()
   busy.value = true
   error.value = ''
   try {
@@ -79,7 +80,7 @@ function confirmRestart() {
 
 async function openPicker() {
   if (props.disabled || busy.value) return
-  const request = requests.begin()
+  const request = catalogueRequests.begin()
   pickerOpen.value = true
   pickerError.value = ''
   selectedId.value = state.value?.scenario?.id ?? ''
@@ -94,14 +95,21 @@ async function openPicker() {
   }
 }
 
+function cancelPicker() {
+  catalogueRequests.invalidate()
+  pickerOpen.value = false
+  loadingCatalogue.value = false
+}
+
 async function loadScenario() {
   if (busy.value || loadingCatalogue.value || props.disabled) return
   if (!catalogue.value.some(scenario => scenario.id === selectedId.value)) {
     pickerError.value = 'Kies een gepubliceerd scenario.'
     return
   }
-  requests.invalidate()
-  const request = requests.begin()
+  catalogueRequests.invalidate()
+  simulationRequests.invalidate()
+  const request = simulationRequests.begin()
   busy.value = true
   pickerError.value = ''
   try {
@@ -117,18 +125,21 @@ async function loadScenario() {
 }
 
 watch(() => props.code, (code, _, onCleanup) => {
-  requests.reset()
+  simulationRequests.reset()
+  catalogueRequests.reset()
   state.value = undefined
   busy.value = false
   pickerOpen.value = false
   restartModalOpen.value = false
   catalogue.value = []
+  loadingCatalogue.value = false
   void refresh()
   const unsubscribe = subscribeTopic<boolean>(`/topic/rooms/${code.toUpperCase()}/simulation-changed`, () => void refresh())
   const stopConnectionWatch = watch(connected, online => { if (online) void refresh() })
   const fallback = setInterval(() => void refresh(), 5000)
   onCleanup(() => {
-    requests.reset()
+    simulationRequests.reset()
+    catalogueRequests.reset()
     unsubscribe()
     stopConnectionWatch()
     clearInterval(fallback)
@@ -137,7 +148,7 @@ watch(() => props.code, (code, _, onCleanup) => {
 
 watch(() => props.disabled, disabled => {
   if (disabled) {
-    pickerOpen.value = false
+    cancelPicker()
     restartModalOpen.value = false
   }
 })
@@ -174,7 +185,7 @@ onUnmounted(() => clearInterval(clockTimer))
     </div>
     <ConfirmModal :open="pickerOpen" title="Nieuw scenario laden"
       message="Kies een gepubliceerd scenario. Klik daarna op Start om de waarden toe te passen." confirm-label="Laden"
-      :loading="busy || loadingCatalogue" @cancel="pickerOpen = false" @confirm="loadScenario">
+      :loading="busy || loadingCatalogue" @cancel="cancelPicker" @confirm="loadScenario">
       <div class="mt-4">
         <label for="live-scenario" class="mb-2 block text-sm font-semibold">Scenario</label>
         <select id="live-scenario" v-model="selectedId" :disabled="busy || loadingCatalogue"
