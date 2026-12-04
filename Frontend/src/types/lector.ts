@@ -99,9 +99,9 @@ export const PARAMETER_BOUNDS: Record<ParameterKey, ParameterBounds> = {
   temperature: {
     min: 30.0,
     max: 43.0,
-    step: 0.1,
+    step: 0.5,
     unit: "°C",
-    rangeLabel: "stap 0,1 °C",
+    rangeLabel: "stap 0,5 °C",
     outOfRangeLabel: "buiten bereik 30,0–43,0",
     errorMessage:
       "De temperatuur moet tussen 30,0 en 43,0 °C liggen. De waarde is niet doorgestuurd naar de cursisten.",

@@ -75,12 +75,10 @@ function stepBy(delta: number) {
 <template>
   <article
     aria-label="etCO2 en ademhalingsfrequentie"
-    class="rounded-2xl border bg-[#141418] p-4 transition-colors sm:p-5"
+    class="rounded-2xl border bg-[#141418] p-2 transition-colors sm:p-3"
     :class="isOutOfRange ? 'border-[#ef4444]' : 'border-[#25252d]'"
   >
-    <div
-      class="flex h-full flex-col items-center gap-3"
-    >
+    <div class="flex h-full flex-col items-center gap-1">
       <div class="flex justify-center">
         <RotaryDialGauge
           :model-value="currentValue"
@@ -100,7 +98,9 @@ function stepBy(delta: number) {
         />
       </div>
 
-      <div class="flex min-w-0 w-full flex-1 flex-col items-center justify-center text-center">
+      <div
+        class="flex min-w-0 w-full flex-1 flex-col items-center justify-center text-center"
+      >
         <div
           class="flex items-center justify-center gap-3.5"
           role="radiogroup"
@@ -151,9 +151,7 @@ function stepBy(delta: number) {
           </button>
         </div>
 
-        <div
-          class="mt-1.5 flex flex-col items-center gap-2"
-        >
+        <div class="mt-0.5 flex flex-col items-center gap-1">
           <div class="flex items-baseline justify-center gap-1.5">
             <span
               data-testid="capno-resp-value"
