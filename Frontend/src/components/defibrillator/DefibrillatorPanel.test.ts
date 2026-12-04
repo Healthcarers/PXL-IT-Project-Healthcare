@@ -1,7 +1,8 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as defibAudio from '../../services/defibAudio.ts'
+import { defibrillatorService } from '../../services/defibrillatorService.ts'
 import { CHARGE_DURATION_MS, useDefibStore } from '../../stores/defibStore.ts'
 import DefibrillatorPanel from './DefibrillatorPanel.vue'
 
@@ -47,11 +48,23 @@ describe('DefibrillatorPanel.vue', () => {
     expect(store.chargeStatus).toBe('idle')
   })
 
-  it('charges on LADEN click, plays ascending sound, updates status and disables SCHOK', async () => {
+  it('charges on LADEN click, illuminates SCHOK when ready, delivers shock without extra sound, and discharges', async () => {
     vi.useFakeTimers()
     const startSoundSpy = vi.spyOn(defibAudio, 'startChargeSound')
+    const shockSpy = vi.spyOn(defibrillatorService, 'deliverShock').mockResolvedValue({
+      heartRate: 0,
+      spo2: 98,
+      etco2: 38,
+      respRate: 15,
+      ampScale: 1,
+      sysIbp: 120,
+      diasIbp: 80,
+      temperature: 36.5,
+    })
 
-    const wrapper = mount(DefibrillatorPanel)
+    const wrapper = mount(DefibrillatorPanel, {
+      props: { roomCode: 'ABC123' },
+    })
     const chargeBtn = wrapper.get('[data-testid="charge-button"]')
     const shockBtn = wrapper.get('[data-testid="shock-button"]')
 
@@ -64,12 +77,47 @@ describe('DefibrillatorPanel.vue', () => {
 
     await vi.advanceTimersByTimeAsync(CHARGE_DURATION_MS)
     expect(wrapper.get('[data-testid="charge-status"]').text()).toBe('Status: geladen (150 J)')
-    expect(shockBtn.attributes('disabled')).toBeDefined()
+    expect(shockBtn.attributes('disabled')).toBeUndefined()
+    expect(shockBtn.classes()).toContain('ring-white')
+    expect(shockBtn.classes()).toContain('bg-[#ef4444]')
+    expect(shockBtn.classes()).not.toContain('animate-pulse')
 
-    // Changing energy afterwards resets charge status so user can re-charge
+    // Changing energy while charged cancels charge and disables SCHOK again
     await wrapper.get('button[aria-label="Verhoog energie met 10 J"]').trigger('click')
     expect(wrapper.get('[data-testid="energy-value"]').text()).toBe('160 J')
     expect(wrapper.get('[data-testid="charge-status"]').text()).toBe('Status: niet geladen')
     expect(chargeBtn.attributes('disabled')).toBeUndefined()
+    expect(shockBtn.attributes('disabled')).toBeDefined()
+
+    // Re-charge and click illuminated SCHOK button
+    await chargeBtn.trigger('click')
+    await vi.advanceTimersByTimeAsync(CHARGE_DURATION_MS)
+    expect(shockBtn.attributes('disabled')).toBeUndefined()
+
+    await shockBtn.trigger('click')
+    await flushPromises()
+
+    expect(shockSpy).toHaveBeenCalledWith({ energyJoules: 160, roomCode: 'ABC123' })
+    expect(startSoundSpy).toHaveBeenCalledTimes(2)
+    expect(wrapper.get('[data-testid="charge-status"]').text()).toBe('Status: niet geladen')
+    expect(wrapper.find('[data-testid="shock-feedback"]').exists()).toBe(false)
+    expect(shockBtn.attributes('disabled')).toBeDefined()
+    expect(shockBtn.classes()).not.toContain('ring-white')
+  })
+
+  it('shows an error alert and keeps charge when shock request fails', async () => {
+    vi.useFakeTimers()
+    vi.spyOn(defibrillatorService, 'deliverShock').mockRejectedValue(new Error('Schok mislukt'))
+
+    const wrapper = mount(DefibrillatorPanel)
+    await wrapper.get('[data-testid="charge-button"]').trigger('click')
+    await vi.advanceTimersByTimeAsync(CHARGE_DURATION_MS)
+
+    const shockBtn = wrapper.get('[data-testid="shock-button"]')
+    await shockBtn.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="shock-error"]').text()).toBe('Schok mislukt')
+    expect(shockBtn.attributes('disabled')).toBeUndefined()
   })
 })

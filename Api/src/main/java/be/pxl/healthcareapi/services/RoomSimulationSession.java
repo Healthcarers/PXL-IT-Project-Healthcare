@@ -16,6 +16,7 @@ final class RoomSimulationSession {
     RoomSimulationService.Status status = RoomSimulationService.Status.READY;
     long elapsed;
     long startedAt;
+    long shockSequence;
 
     RoomSimulationSession(RoomScenarioResponse scenario, VitalsSnapshot initial) {
         this.scenario = scenario;
@@ -46,6 +47,7 @@ final class RoomSimulationSession {
         vitals = pendingVitals;
         status = RoomSimulationService.Status.READY;
         elapsed = 0;
+        shockSequence++;
         pendingScenario = null;
         pendingInitial = null;
         pendingVitals = null;
