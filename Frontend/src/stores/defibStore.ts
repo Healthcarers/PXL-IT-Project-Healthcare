@@ -1,6 +1,8 @@
+import axios from 'axios'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { startChargeSound, stopChargeSound } from '../services/defibAudio.ts'
+import { defibrillatorService } from '../services/defibrillatorService.ts'
 
 export const MIN_DEFIB_ENERGY = 10
 export const MAX_DEFIB_ENERGY = 360
@@ -25,6 +27,8 @@ export const useDefibStore = defineStore('defib', () => {
   const chargeStatus = ref<DefibChargeStatus>('idle')
   const chargeProgress = ref<number>(0)
   const chargedEnergy = ref<number | null>(null)
+  const isShocking = ref<boolean>(false)
+  const shockError = ref<string | null>(null)
 
   let chargeTimer: ReturnType<typeof setInterval> | null = null
   let chargeStartMs = 0
@@ -40,7 +44,10 @@ export const useDefibStore = defineStore('defib', () => {
   )
   const isCharging = computed(() => chargeStatus.value === 'charging')
   const isCharged = computed(() => chargeStatus.value === 'charged')
-  const canCharge = computed(() => hasSelectedEnergy.value && chargeStatus.value === 'idle')
+  const canCharge = computed(
+    () => hasSelectedEnergy.value && chargeStatus.value === 'idle' && !isShocking.value
+  )
+  const canShock = computed(() => isCharged.value && !isShocking.value)
 
   function clearChargeTimer() {
     if (chargeTimer !== null) {
@@ -56,9 +63,11 @@ export const useDefibStore = defineStore('defib', () => {
     chargeStatus.value = 'idle'
     chargeProgress.value = 0
     chargedEnergy.value = null
+    shockError.value = null
   }
 
   function setEnergy(joules: number | null) {
+    if (isShocking.value) return
     if (joules === null) {
       selectedEnergy.value = null
       cancelCharge()
@@ -90,6 +99,7 @@ export const useDefibStore = defineStore('defib', () => {
 
   function resetEnergy() {
     cancelCharge()
+    shockError.value = null
     selectedEnergy.value = DEFAULT_DEFIB_ENERGY
   }
 
@@ -101,6 +111,7 @@ export const useDefibStore = defineStore('defib', () => {
 
     clearChargeTimer()
     const targetEnergy = selectedEnergy.value
+    shockError.value = null
     chargeStatus.value = 'charging'
     chargeProgress.value = 0
     chargedEnergy.value = null
@@ -124,17 +135,70 @@ export const useDefibStore = defineStore('defib', () => {
     return true
   }
 
+  function extractErrorMessage(err: unknown): string {
+    if (axios.isAxiosError(err)) {
+      const data = err.response?.data
+      if (typeof data === 'string' && data.trim()) {
+        return data
+      }
+      if (
+        data &&
+        typeof data === 'object' &&
+        'message' in data &&
+        typeof data.message === 'string' &&
+        data.message.trim()
+      ) {
+        return data.message
+      }
+      if (err.response?.status === 403) {
+        return 'Je hebt geen toegang om in deze room een schok toe te dienen.'
+      }
+      if (err.response) {
+        return 'De schok kon niet worden toegediend. Probeer het opnieuw.'
+      }
+    }
+    if (err instanceof Error && err.message.trim()) {
+      return err.message
+    }
+    return 'De schok kon niet worden toegediend. Probeer het opnieuw.'
+  }
+
+  /** Dient een schok toe met de geladen energie en ontlaadt de defibrillator direct daarna. */
+  async function deliverShock(roomCode?: string): Promise<boolean> {
+    if (!canShock.value || chargedEnergy.value === null) {
+      return false
+    }
+
+    const energyJoules = chargedEnergy.value
+    isShocking.value = true
+    shockError.value = null
+
+    try {
+      await defibrillatorService.deliverShock({ energyJoules, roomCode })
+      cancelCharge()
+      return true
+    } catch (err: unknown) {
+      shockError.value = extractErrorMessage(err)
+      return false
+    } finally {
+      isShocking.value = false
+    }
+  }
+
   return {
     selectedEnergy,
     chargeStatus,
     chargeProgress,
     chargedEnergy,
+    isShocking,
+    shockError,
     hasSelectedEnergy,
     canDecrease,
     canIncrease,
     isCharging,
     isCharged,
     canCharge,
+    canShock,
     setEnergy,
     clearEnergy,
     increaseEnergy,
@@ -142,5 +206,6 @@ export const useDefibStore = defineStore('defib', () => {
     resetEnergy,
     startCharge,
     cancelCharge,
+    deliverShock,
   }
 })

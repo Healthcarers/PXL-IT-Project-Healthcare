@@ -45,6 +45,7 @@ watch(() => props.code, (code, _, onCleanup) => {
         await router.replace({ name: 'room', params: { code } })
         return
       }
+      roomStore.setRoom(room)
       state.value = 'started'
     } catch {
       if (active) state.value = 'unavailable'
@@ -58,7 +59,7 @@ watch(() => props.code, (code, _, onCleanup) => {
 </script>
 
 <template>
-  <CursistDashboard v-if="state === 'started'" />
+  <CursistDashboard v-if="state === 'started'" :room-code="code" />
   <RoomClosedDialog v-else-if="state === 'closed'" @acknowledge="returnToJoinPage" />
   <main v-else class="flex flex-col items-center justify-center gap-4 bg-[#f7f5f0] p-4 text-black">
     <p v-if="state === 'checking'" role="status">Roomstatus controleren...</p>

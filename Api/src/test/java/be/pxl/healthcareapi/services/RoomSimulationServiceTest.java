@@ -6,6 +6,7 @@ import be.pxl.healthcareapi.domein.Scenario;
 import be.pxl.healthcareapi.domein.ScenarioStatus;
 import be.pxl.healthcareapi.domein.VitalsSnapshot;
 import be.pxl.healthcareapi.dto.VitalsResponse;
+import be.pxl.healthcareapi.dto.VitalsUpdateRequest;
 import be.pxl.healthcareapi.repositories.RoomParticipantRepository;
 import be.pxl.healthcareapi.repositories.RoomRepository;
 import be.pxl.healthcareapi.repositories.ScenarioRepository;
@@ -176,6 +177,54 @@ class RoomSimulationServiceTest {
         } finally {
             TransactionSynchronizationManager.clearSynchronization();
         }
+    }
+
+    @Test
+    void shockFlatlineAndRecoveryStayScopedToStartedRoomAndIgnoreStaleSequence() {
+        UUID learner = UUID.randomUUID();
+        UUID outsider = UUID.randomUUID();
+        when(participants.existsByRoomIdAndUserId(room.getId(), outsider)).thenReturn(false);
+        when(participants.existsByRoomIdAndUserId(room.getId(), learner)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.startShockFlatline("ABC123", outsider))
+                .isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> service.startShockFlatline("ABC123", learner))
+                .isInstanceOf(IllegalStateException.class);
+
+        service.control("ABC123", owner, START);
+        clearInvocations(messaging);
+
+        var shock = service.startShockFlatline("abc123", learner);
+        assertThat(shock.roomCode()).isEqualTo("ABC123");
+        assertThat(shock.flatline().heartRate()).isZero();
+        assertThat(shock.flatline().spo2()).isEqualTo(initial.spo2());
+        assertThat(shock.scenarioBaseline()).isEqualTo(initial);
+        assertThat(service.streamingSnapshots().get("ABC123").heartRate()).isZero();
+        verify(messaging).convertAndSend("/topic/rooms/ABC123/vitals", VitalsResponse.from(shock.flatline()));
+        verify(messaging).convertAndSend("/topic/rooms/ABC123/simulation-changed", Boolean.TRUE);
+        verify(messaging, never()).convertAndSend(eq("/topic/vitals"), any(Object.class));
+
+        // Stale sequence is genegeerd
+        service.finishShockRecovery("ABC123", shock.shockSequence() - 1, VitalsSnapshot.defaults());
+        assertThat(service.streamingSnapshots().get("ABC123").heartRate()).isZero();
+
+        // Geldige sequence herstelt de doeldrempel naar de room
+        service.finishShockRecovery("ABC123", shock.shockSequence(), VitalsSnapshot.defaults());
+        assertThat(service.streamingSnapshots()).containsEntry("ABC123", VitalsSnapshot.defaults());
+        verify(messaging).convertAndSend("/topic/rooms/ABC123/vitals", VitalsResponse.from(VitalsSnapshot.defaults()));
+
+        // Restart verhoogt shockSequence zodat een eerdere timer geen effect meer heeft
+        var secondShock = service.startShockFlatline("ABC123", learner);
+        service.control("ABC123", owner, RESTART);
+        service.finishShockRecovery("ABC123", secondShock.shockSequence(), VitalsSnapshot.defaults());
+        assertThat(service.streamingSnapshots()).containsEntry("ABC123", initial);
+
+        // Lector-update tijdens 2s flatline verhoogt shockSequence zodat herstel die wijziging niet overschrijft
+        var thirdShock = service.startShockFlatline("ABC123", learner);
+        service.updateVitals("ABC123", owner, new VitalsUpdateRequest(
+                105.0, null, null, null, null, null, null, null));
+        service.finishShockRecovery("ABC123", thirdShock.shockSequence(), VitalsSnapshot.defaults());
+        assertThat(service.streamingSnapshots().get("ABC123").heartRate()).isEqualTo(105.0);
     }
 
     private Room room(String code, Scenario scenario) {

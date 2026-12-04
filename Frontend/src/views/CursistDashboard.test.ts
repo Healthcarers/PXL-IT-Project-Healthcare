@@ -3,7 +3,10 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 import * as defibAudio from '../services/defibAudio.ts'
+import { defibrillatorService } from '../services/defibrillatorService.ts'
+import { provideMonitorRoom } from '../composables/useMonitorRoom.ts'
 import { CHARGE_DURATION_MS, useDefibStore } from '../stores/defibStore.ts'
+import { useRoomStore } from '../stores/roomStore.ts'
 import CursistDashboard from './CursistDashboard.vue'
 
 vi.mock('../services/stompClient.ts', () => ({
@@ -82,5 +85,78 @@ describe('CursistDashboard.vue', () => {
     wrapper.unmount()
     expect(useDefibStore().chargeStatus).toBe('idle')
     expect(stopSoundSpy).toHaveBeenCalled()
+  })
+
+  it('passes active room code when delivering a shock from the monitor dashboard', async () => {
+    vi.useFakeTimers()
+    const shockSpy = vi.spyOn(defibrillatorService, 'deliverShock').mockResolvedValue({
+      heartRate: 0,
+      spo2: 98,
+      etco2: 38,
+      respRate: 15,
+      ampScale: 1,
+      sysIbp: 120,
+      diasIbp: 80,
+      temperature: 36.5,
+    })
+    useRoomStore().setRoom({
+      id: 'room-1',
+      code: 'RM42',
+      name: 'Spoed',
+      description: null,
+      status: 'STARTED',
+      ownerId: 'host-1',
+      createdAt: '2026-12-03T12:00:00',
+      participantCount: 2,
+    })
+
+    const wrapper = mount(CursistDashboard)
+    await vi.dynamicImportSettled()
+    await flushPromises()
+
+    await wrapper.get('[data-testid="toggle-defibrillator"]').trigger('click')
+    await wrapper.get('[data-testid="charge-button"]').trigger('click')
+    await vi.advanceTimersByTimeAsync(CHARGE_DURATION_MS)
+    await wrapper.get('[data-testid="shock-button"]').trigger('click')
+    await flushPromises()
+
+    expect(shockSpy).toHaveBeenCalledWith({ energyJoules: 150, roomCode: 'RM42' })
+    wrapper.unmount()
+  })
+
+  it('forwards monitor room context code when shocking without props or roomStore entry', async () => {
+    vi.useFakeTimers()
+    const shockSpy = vi.spyOn(defibrillatorService, 'deliverShock').mockResolvedValue({
+      heartRate: 0,
+      spo2: 98,
+      etco2: 38,
+      respRate: 15,
+      ampScale: 1,
+      sysIbp: 120,
+      diasIbp: 80,
+      temperature: 36.5,
+    })
+
+    const Host = defineComponent({
+      components: { CursistDashboard },
+      setup() {
+        provideMonitorRoom(() => 'pr38rm')
+        return {}
+      },
+      template: '<CursistDashboard />',
+    })
+
+    const wrapper = mount(Host)
+    await vi.dynamicImportSettled()
+    await flushPromises()
+
+    await wrapper.get('[data-testid="toggle-defibrillator"]').trigger('click')
+    await wrapper.get('[data-testid="charge-button"]').trigger('click')
+    await vi.advanceTimersByTimeAsync(CHARGE_DURATION_MS)
+    await wrapper.get('[data-testid="shock-button"]').trigger('click')
+    await flushPromises()
+
+    expect(shockSpy).toHaveBeenCalledWith({ energyJoules: 150, roomCode: 'PR38RM' })
+    wrapper.unmount()
   })
 })
