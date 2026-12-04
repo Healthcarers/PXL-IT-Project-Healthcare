@@ -178,6 +178,40 @@ class RoomSimulationServiceTest {
         }
     }
 
+    @Test
+    void shockFlatlineAndRecoveryStayScopedToStartedRoomAndIgnoreStaleSequence() {
+        assertThatThrownBy(() -> service.startShockFlatline("ABC123"))
+                .isInstanceOf(IllegalStateException.class);
+
+        service.control("ABC123", owner, START);
+        clearInvocations(messaging);
+
+        var shock = service.startShockFlatline("abc123");
+        assertThat(shock.roomCode()).isEqualTo("ABC123");
+        assertThat(shock.flatline().heartRate()).isZero();
+        assertThat(shock.flatline().spo2()).isEqualTo(initial.spo2());
+        assertThat(shock.scenarioBaseline()).isEqualTo(initial);
+        assertThat(service.streamingSnapshots().get("ABC123").heartRate()).isZero();
+        verify(messaging).convertAndSend("/topic/rooms/ABC123/vitals", VitalsResponse.from(shock.flatline()));
+        verify(messaging).convertAndSend("/topic/rooms/ABC123/simulation-changed", Boolean.TRUE);
+        verify(messaging, never()).convertAndSend(eq("/topic/vitals"), any(Object.class));
+
+        // Stale sequence is genegeerd
+        service.finishShockRecovery("ABC123", shock.shockSequence() - 1, VitalsSnapshot.defaults());
+        assertThat(service.streamingSnapshots().get("ABC123").heartRate()).isZero();
+
+        // Geldige sequence herstelt de doeldrempel naar de room
+        service.finishShockRecovery("ABC123", shock.shockSequence(), VitalsSnapshot.defaults());
+        assertThat(service.streamingSnapshots()).containsEntry("ABC123", VitalsSnapshot.defaults());
+        verify(messaging).convertAndSend("/topic/rooms/ABC123/vitals", VitalsResponse.from(VitalsSnapshot.defaults()));
+
+        // Restart verhoogt shockSequence zodat een eerdere timer geen effect meer heeft
+        var secondShock = service.startShockFlatline("ABC123");
+        service.control("ABC123", owner, RESTART);
+        service.finishShockRecovery("ABC123", secondShock.shockSequence(), VitalsSnapshot.defaults());
+        assertThat(service.streamingSnapshots()).containsEntry("ABC123", initial);
+    }
+
     private Room room(String code, Scenario scenario) {
         var result = new Room(code, "Simulatie", owner);
         ReflectionTestUtils.setField(result, "id", UUID.randomUUID());

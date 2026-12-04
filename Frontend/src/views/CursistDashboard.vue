@@ -1,12 +1,23 @@
 <script setup lang="ts">
-import { onUnmounted, ref } from 'vue';
+import { computed, onUnmounted, ref } from 'vue';
 import { connected } from '../services/stompClient.ts';
 import PatientMonitorGrid from '../components/charts/PatientMonitorGrid.vue';
 import DefibrillatorPanel from '../components/defibrillator/DefibrillatorPanel.vue';
+import { useMonitorRoom } from '../composables/useMonitorRoom.ts';
 import { useDefibStore } from '../stores/defibStore.ts';
+import { useRoomStore } from '../stores/roomStore.ts';
+
+const props = defineProps<{
+  roomCode?: string;
+}>();
 
 const defibStore = useDefibStore();
+const roomStore = useRoomStore();
+const monitorRoom = useMonitorRoom();
 const showDefibrillator = ref(false);
+const effectiveRoomCode = computed(() =>
+  props.roomCode?.trim() || monitorRoom.value || roomStore.currentRoom?.code || undefined,
+);
 
 function toggleDefibrillator(): void {
   showDefibrillator.value = !showDefibrillator.value;
@@ -45,7 +56,7 @@ onUnmounted(() => {
 
     <PatientMonitorGrid :show-defibrillator="showDefibrillator">
       <template #defibrillator>
-        <DefibrillatorPanel />
+        <DefibrillatorPanel :room-code="effectiveRoomCode" />
       </template>
     </PatientMonitorGrid>
   </div>

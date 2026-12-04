@@ -10,6 +10,7 @@ const MIN_ANGLE_DEG = -135
 const MAX_ANGLE_DEG = 135
 const TOTAL_SWEEP_DEG = MAX_ANGLE_DEG - MIN_ANGLE_DEG
 const TICK_COUNT = 8
+const DEFAULT_DIAL_TICKS = [10, 50, 100, 150, 200, 250, 300, 360] as const
 const DIAL_CENTER = 95
 const KNOB_RADIUS = 47
 const POINTER_LENGTH = 39
@@ -59,10 +60,16 @@ const dialAngleDeg = computed(() => {
   return MIN_ANGLE_DEG + ratio * TOTAL_SWEEP_DEG
 })
 
-const dialTicks = computed(() =>
-  Array.from({ length: TICK_COUNT }, (_, idx) => {
-    const ratio = TICK_COUNT > 1 ? idx / (TICK_COUNT - 1) : 0
-    const value = snapAndClamp(props.min + ratio * (props.max - props.min))
+const dialTicks = computed(() => {
+  const values =
+    props.min === MIN_DEFIB_ENERGY && props.max === MAX_DEFIB_ENERGY
+      ? [...DEFAULT_DIAL_TICKS]
+      : Array.from({ length: TICK_COUNT }, (_, idx) => {
+          const ratio = TICK_COUNT > 1 ? idx / (TICK_COUNT - 1) : 0
+          return snapAndClamp(props.min + ratio * (props.max - props.min))
+        })
+
+  return values.map((value) => {
     const angle =
       props.max > props.min
         ? MIN_ANGLE_DEG + ((value - props.min) / (props.max - props.min)) * TOTAL_SWEEP_DEG
@@ -75,7 +82,7 @@ const dialTicks = computed(() =>
       labelY: DIAL_CENTER - TICK_LABEL_RADIUS * Math.cos(rad),
     }
   })
-)
+})
 
 function snapAndClamp(value: number): number {
   if (!Number.isFinite(value)) return props.min
