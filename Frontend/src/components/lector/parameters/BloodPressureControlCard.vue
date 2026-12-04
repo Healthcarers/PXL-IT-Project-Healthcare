@@ -50,11 +50,11 @@ function stepBy(delta: number) {
 <template>
   <article
     aria-label="Bloeddruk"
-    class="w-full min-w-0 rounded-2xl border bg-[#141418] p-4 transition-colors sm:p-5"
+    class="w-full min-w-0 rounded-2xl border bg-[#141418] p-2 transition-colors sm:p-3"
     :class="isOutOfRange ? 'border-[#ef4444]' : 'border-[#25252d]'"
   >
     <div
-      class="flex h-full min-w-0 flex-col justify-between gap-4"
+      class="flex h-full min-w-0 flex-col justify-between gap-1"
     >
       <div class="flex justify-center">
         <RotaryDialGauge
@@ -75,7 +75,7 @@ function stepBy(delta: number) {
           <span class="text-xs text-[#8e8e99]">{{ bounds.unit }}</span>
         </div>
         <div
-          class="mt-1.5 flex min-w-0 flex-col items-center gap-2"
+          class="mt-0.5 flex min-w-0 flex-col items-center gap-2"
         >
           <div data-testid="blood-pressure-value" class="flex min-w-0 items-center text-3xl font-extrabold leading-none tabular-nums sm:text-4xl">
             <button

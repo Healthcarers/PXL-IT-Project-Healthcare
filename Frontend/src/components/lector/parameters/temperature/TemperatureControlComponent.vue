@@ -53,7 +53,7 @@ function stepBy(delta: number) {
     aria-label="Temperatuur"
     class="rounded-2xl border bg-[#141418] transition-colors"
     :class="[
-      horizontal ? 'flex min-h-[72px] items-center p-3 sm:px-4' : 'p-4 sm:p-5',
+      horizontal ? 'flex min-h-[72px] items-center p-2 sm:px-3' : 'p-2 sm:p-3',
       isOutOfRange ? 'border-[#ef4444]' : 'border-[#25252d]',
     ]"
   >
@@ -104,7 +104,7 @@ function stepBy(delta: number) {
           <span class="text-xs text-[#8e8e99]">{{ bounds.unit }}</span>
         </div>
 
-        <div class="mt-1.5 flex flex-col items-center gap-2">
+        <div         class="mt-0.5 flex flex-col items-center gap-1">
           <span
             data-testid="temperature-value"
             class="text-3xl font-extrabold leading-none tabular-nums text-[#ff9a3c] sm:text-4xl"
