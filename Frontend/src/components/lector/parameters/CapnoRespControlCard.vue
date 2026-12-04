@@ -151,7 +151,7 @@ function stepBy(delta: number) {
           </button>
         </div>
 
-        <div class="mt-0.5 flex flex-col items-center gap-2">
+        <div class="mt-0.5 flex flex-col items-center gap-1">
           <div class="flex items-baseline justify-center gap-1.5">
             <span
               data-testid="capno-resp-value"

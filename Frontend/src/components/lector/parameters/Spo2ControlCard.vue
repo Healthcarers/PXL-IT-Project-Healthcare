@@ -74,7 +74,7 @@ function stepBy(delta: number) {
           <span class="text-xs text-[#8e8e99]">{{ bounds.unit }}</span>
         </div>
 
-        <div class="mt-0.5 flex flex-col items-center gap-5.5">
+        <div class="mt-0.5 flex flex-col items-center gap-1">
           <span
             data-testid="spo2-value"
             class="text-3xl font-extrabold leading-none tabular-nums text-[#38bdf8] sm:text-4xl"
