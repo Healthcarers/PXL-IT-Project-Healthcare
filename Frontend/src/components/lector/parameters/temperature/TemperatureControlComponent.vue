@@ -7,6 +7,7 @@ const store = useParameterStore();
 const props = withDefaults(
   defineProps<{
     modelValue: number;
+    roomCode: string;
     horizontal?: boolean;
   }>(),
   {
@@ -33,7 +34,7 @@ const displayValue = computed(() =>
 );
 
 async function handleChange(temperature: number) {
-  await store.changeParameters("temperature", temperature);
+  await store.changeParameters("temperature", temperature, props.roomCode);
 }
 
 function stepBy(delta: number) {

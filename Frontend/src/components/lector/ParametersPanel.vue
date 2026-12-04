@@ -136,6 +136,7 @@ function updateParam<K extends keyof Parameters>(
       <div class="col-span-full w-full">
         <TemperatureControlComponent
           :model-value="props.parameters.temperature"
+          :room-code="roomCode"
           horizontal
           :out-of-range="outOfRangeKey === 'temperature'"
           @update:model-value="updateParam('temperature', $event)"
