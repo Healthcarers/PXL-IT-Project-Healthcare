@@ -10,11 +10,15 @@ export const useParameterStore = defineStore("parameters", () => {
   async function changeParameters(
     parameter: ParameterKey,
     value: number,
+    roomCode?: string,
   ): Promise<boolean> {
     error.value = null;
 
     try {
-      await api.patch("/vitals", { [parameter]: value });
+      const path = roomCode
+        ? `/rooms/${encodeURIComponent(roomCode)}/simulation/vitals`
+        : "/vitals";
+      await api.patch(path, { [parameter]: value });
       return true;
     } catch (err: unknown) {
       error.value =

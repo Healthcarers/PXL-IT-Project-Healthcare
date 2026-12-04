@@ -11,6 +11,7 @@ const stubs = vi.hoisted(() => {
     state,
     subscribe: vi.fn((_topic: string, receive: (message: VitalsResponse) => void) => {
       state.receive = receive
+      return vi.fn()
     }),
   }
 })

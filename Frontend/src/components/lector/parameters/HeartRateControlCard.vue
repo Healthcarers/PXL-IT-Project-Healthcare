@@ -9,6 +9,7 @@ const store = useParameterStore();
 const props = withDefaults(
   defineProps<{
     modelValue: number;
+    roomCode: string;
     horizontal?: boolean;
   }>(),
   {
@@ -30,7 +31,7 @@ const isOutOfRange = computed(
 );
 
 async function handleChange(heartRate: number) {
-  await store.changeParameters("heartRate", heartRate);
+  await store.changeParameters("heartRate", heartRate, props.roomCode);
 }
 
 function stepBy(delta: number) {
@@ -40,7 +41,7 @@ function stepBy(delta: number) {
     return;
   }
   emit("update:modelValue", next);
-  store.changeParameters("heartRate", next);
+  store.changeParameters("heartRate", next, props.roomCode);
 }
 </script>
 

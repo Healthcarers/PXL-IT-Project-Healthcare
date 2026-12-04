@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, ref } from "vue";
 import {
   PARAMETER_BOUNDS,
   type Parameters,
@@ -16,6 +16,7 @@ const store = useParameterStore();
 
 const props = withDefaults(
   defineProps<{
+    roomCode: string;
     parameters: Parameters;
     expanded?: boolean;
   }>(),
@@ -27,11 +28,6 @@ const props = withDefaults(
 const emit = defineEmits<{
   "update:parameters": [value: Parameters];
 }>();
-
-onMounted(async () => {
-  const params = await store.getParameters();
-  if (params !== null) emit("update:parameters", params);
-});
 
 const outOfRangeKey = ref<ParameterKey | null>(null);
 
@@ -98,6 +94,7 @@ function updateParam<K extends keyof Parameters>(
 
     <div class="grid flex-1 grid-cols-1 gap-4 sm:grid-cols-2">
       <HeartRateControlCard
+        :room-code="roomCode"
         :model-value="props.parameters.heartRate"
         :horizontal="expanded"
         :out-of-range="outOfRangeKey === 'heartRate'"
@@ -106,6 +103,7 @@ function updateParam<K extends keyof Parameters>(
       />
 
       <Spo2ControlCard
+        :room-code="roomCode"
         :model-value="props.parameters.spo2"
         :horizontal="expanded"
         :out-of-range="outOfRangeKey === 'spo2'"
@@ -114,6 +112,7 @@ function updateParam<K extends keyof Parameters>(
       />
 
       <BloodPressureControlCard
+        :room-code="roomCode"
         :systolic="props.parameters.sysIbp"
         :diastolic="props.parameters.diasIbp"
         :horizontal="expanded"
@@ -123,6 +122,7 @@ function updateParam<K extends keyof Parameters>(
       />
 
       <CapnoRespControlCard
+        :room-code="roomCode"
         :etco2="parameters.etco2"
         :resp-rate="parameters.respRate"
         :horizontal="expanded"
