@@ -32,7 +32,7 @@ public class AuthCookieService {
                 .httpOnly(true)
                 .secure(true)
                 .sameSite("Strict")
-                .path("/")
+                .path("/api/auth")
                 .maxAge(0)
                 .build();
     }

@@ -37,7 +37,7 @@ class RoomSimulationServiceTest {
     @Mock SimpMessagingTemplate messaging;
     private final UUID owner = UUID.randomUUID();
     private final AtomicLong clock = new AtomicLong(1000);
-    private final VitalsSnapshot initial = new VitalsSnapshot(132, 89, 26, 48, 1.4, 275, 160);
+    private final VitalsSnapshot initial = new VitalsSnapshot(132, 89, 26, 48, 1.4, 275, 160, 36.5);
     private RoomSimulationService service;
     private Room room;
     private Scenario selected;
@@ -57,7 +57,7 @@ class RoomSimulationServiceTest {
         assertThat(service.getVitals("abc123", owner)).isEqualTo(VitalsResponse.from(initial));
         assertThat(service.getVitals("DEF456", owner)).isEqualTo(VitalsResponse.from(VitalsSnapshot.defaults()));
 
-        var nextVitals = new VitalsSnapshot(40, 75, 8, 24, 0.6, 90, 50);
+        var nextVitals = new VitalsSnapshot(40, 75, 8, 24, 0.6, 90, 50, 36.5);
         var next = scenario(ScenarioStatus.PUBLISHED, nextVitals);
         when(scenarios.findById(next.getId())).thenReturn(Optional.of(next));
         var loaded = service.load("ABC123", owner, next.getId());

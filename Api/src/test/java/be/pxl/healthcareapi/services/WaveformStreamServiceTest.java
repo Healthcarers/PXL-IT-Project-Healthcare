@@ -103,7 +103,7 @@ public class WaveformStreamServiceTest {
 
     @Test
     void roomStreamsUseIndependentSnapshotsWithoutStartupBacklogAndDisappearOnClose() {
-        var first = new VitalsSnapshot(125, 90, 22, 42, 1.3, 250, 140);
+        var first = new VitalsSnapshot(125, 90, 22, 42, 1.3, 250, 140, 36.5);
         var second = VitalsSnapshot.defaults();
         var source = mock(WaveformSource.class);
         when(source.channel()).thenReturn("ibp");

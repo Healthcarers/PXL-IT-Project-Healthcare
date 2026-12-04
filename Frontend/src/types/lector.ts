@@ -42,12 +42,12 @@ export interface ParameterBounds {
   errorMessage: string;
 }
 
-const IBP_BOUNDS: ParameterBounds = {
+const BP_BOUNDS: ParameterBounds = {
   min: 0,
   max: 200,
   step: 1,
   unit: "mmHg",
-  rangeLabel: "NIBP • IBP · 0–200",
+  rangeLabel: "BP · 0–200",
   outOfRangeLabel: "buiten bereik 0–200",
   errorMessage:
     "De bloeddruk moet tussen 0 en 200 mmHg liggen. De waarde is niet doorgestuurd naar de cursisten.",
@@ -65,17 +65,17 @@ export const PARAMETER_BOUNDS: Record<ParameterKey, ParameterBounds> = {
       "De hartslag moet tussen 0 en 220 bpm liggen. De waarde is niet doorgestuurd naar de cursisten.",
   },
   spo2: {
-    min: 50,
+    min: 10,
     max: 100,
     step: 1,
     unit: "%",
-    rangeLabel: "bereik 50–100 %",
-    outOfRangeLabel: "buiten bereik 50–100",
+    rangeLabel: "bereik 10–100 %",
+    outOfRangeLabel: "buiten bereik 10–100",
     errorMessage:
-      "De SpO₂ moet tussen 50 en 100 % liggen. De waarde is niet doorgestuurd naar de cursisten.",
+      "De SpO₂ moet tussen 10 en 100 % liggen. De waarde is niet doorgestuurd naar de cursisten.",
   },
-  sysIbp: IBP_BOUNDS,
-  diasIbp: IBP_BOUNDS,
+  sysIbp: BP_BOUNDS,
+  diasIbp: BP_BOUNDS,
   etco2: {
     min: 0,
     max: 100,
@@ -132,4 +132,3 @@ export interface Parameters extends VitalsResponse {
   temperature: number;
   rhythm: EcgRhythm;
 }
-

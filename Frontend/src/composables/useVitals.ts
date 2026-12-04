@@ -1,8 +1,10 @@
-
 import { ref, watch } from "vue";
 import api from "../services/refreshService.ts";
 import { connected, subscribeTopic } from "../services/stompClient.ts";
 import { monitorTopic, useMonitorRoom } from "./useMonitorRoom";
+
+import type { VitalsResponse } from "../types/vitals";
+export type { VitalsResponse } from "../types/vitals";
 
 export interface VitalsResponse {
     heartRate: number;
@@ -38,6 +40,18 @@ export function useVitals() {
                     error.value = "";
                 }
             );
+function normalize(v: VitalsResponse): VitalsResponse {
+    return {
+        heartRate: Math.round(v.heartRate),
+        spo2: Math.round(v.spo2),
+        etco2: Math.round(v.etco2),
+        respRate: Math.round(v.respRate),
+        ampScale: v.ampScale,
+        sysIbp: Math.round(v.sysIbp),
+        diasIbp: Math.round(v.diasIbp),
+        temperature: v.temperature,
+    };
+}
 
             onCleanup(() => {
                 active = false;

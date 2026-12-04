@@ -45,11 +45,7 @@ import java.util.UUID;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -131,7 +127,7 @@ class HealthcareApiApplicationTests {
         var owner = createPerson(Role.LECTOR);
         var otherOwner = createPerson(Role.LECTOR);
         var learner = createPerson(Role.CURSIST);
-        var initial = new VitalsUpdateRequest(132.0, 89.0, 26.0, 48.0, 1.4, 275.0, 160.0);
+        var initial = new VitalsUpdateRequest(132.0, 89.0, 26.0, 48.0, 1.4, 275.0, 160.0, 36.5);
         var scenario = scenarioService.create(new ScenarioDto.Create("Live oefening", "Roomisolatie",
                 initial, List.of("Evaluatie"), ScenarioStatus.PUBLISHED));
         var room = roomService.createRoom("Live monitor", null, owner);
@@ -176,14 +172,14 @@ class HealthcareApiApplicationTests {
             roomService.closeRoom(room.getCode());
             roomService.closeRoom(other.getCode());
         }
-        assertTrue(!simulations.snapshots().containsKey(room.getCode()));
+        assertFalse(simulations.snapshots().containsKey(room.getCode()));
     }
 
     @Test
     void scenarioPlaybackPublishesWaveforms() throws Exception {
         var owner = createPerson(Role.LECTOR);
         var learner = createPerson(Role.CURSIST);
-        var initial = new VitalsUpdateRequest(132.0, 89.0, 26.0, 48.0, 1.4, 275.0, 160.0);
+        var initial = new VitalsUpdateRequest(132.0, 89.0, 26.0, 48.0, 1.4, 275.0, 160.0, 36.5);
         var scenario = scenarioService.create(new ScenarioDto.Create("Waveform oefening", "Roomisolatie",
                 initial, List.of("Evaluatie"), ScenarioStatus.PUBLISHED));
         var room = roomService.createRoom("Waveform monitor", null, owner);
@@ -221,17 +217,42 @@ class HealthcareApiApplicationTests {
     }
 
     @Test
-    void simulationRouteRequiresAuthenticationAndHost() throws Exception {
+    void scenarioRouteRequiresAuthenticationAndHost() throws Exception {
         var owner = UUID.randomUUID();
         var lector = jwt().jwt(token -> token.subject(owner.toString()))
                 .authorities(new SimpleGrantedAuthority("ROLE_LECTOR"));
+        var otherLector = jwt().jwt(token -> token.subject(UUID.randomUUID().toString()))
+                .authorities(new SimpleGrantedAuthority("ROLE_LECTOR"));
         var cursist = jwt().jwt(token -> token.subject(owner.toString()))
                 .authorities(new SimpleGrantedAuthority("ROLE_CURSIST"));
-        var room = roomService.createRoom("Afgeschermde simulatie", null, owner);
-        var path = "/api/rooms/" + room.getCode() + "/simulation";
+        var room = roomService.createRoom("Eigen room", null, owner);
+        var path = "/api/rooms/" + room.getCode() + "/scenario";
         mockMvc.perform(get(path)).andExpect(status().isUnauthorized());
+        var vitals = new VitalsUpdateRequest(102.0, 98.0, 15.0, 38.0, 1.0, 120.0, 80.0, 36.5);
+        var draft = scenarioService.create(new ScenarioDto.Create("Concept", "Oefening",
+                vitals, List.of("Evaluatiepunt"), ScenarioStatus.DRAFT));
+        var published = scenarioService.create(new ScenarioDto.Create("Monitorsimulatie", "Oefening",
+                vitals, List.of("Evaluatiepunt"), ScenarioStatus.PUBLISHED));
+        var selection = "{\"scenarioId\":\"" + published.id() + "\"}";
+        var clear = "{\"scenarioId\":null}";
+
+        mockMvc.perform(get(path).with(lector)).andExpect(status().isNoContent());
         mockMvc.perform(get(path).with(cursist)).andExpect(status().isForbidden());
-        mockMvc.perform(get(path).with(lector)).andExpect(status().isConflict());
+        mockMvc.perform(get(path).with(otherLector)).andExpect(status().isForbidden());
+
+        mockMvc.perform(put(path).with(lector).contentType(MediaType.APPLICATION_JSON).content(selection))
+                .andExpect(status().isOk());
+        mockMvc.perform(get(path).with(lector)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(published.id().toString()));
+        mockMvc.perform(put(path).with(lector).contentType(MediaType.APPLICATION_JSON).content(clear))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(put(path).with(lector).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"scenarioId\":\"" + draft.id() + "\"}"))
+                .andExpect(status().isConflict());
+
+        roomService.startRoom(room.getCode(), owner);
+        mockMvc.perform(put(path).with(lector).contentType(MediaType.APPLICATION_JSON).content(selection))
+                .andExpect(status().isConflict());
     }
 
     @Test

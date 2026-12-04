@@ -6,4 +6,5 @@ export interface VitalsResponse {
   ampScale: number;
   sysIbp: number;
   diasIbp: number;
+  temperature: number;
 }
