@@ -1,7 +1,7 @@
 # ==============================================================================
 # Stage 1: Build the Spring Boot Application
 # ==============================================================================
-FROM eclipse-temurin:21-jdk-alpine AS build
+FROM eclipse-temurin:25-jdk-alpine AS build
 
 WORKDIR /app
 
@@ -24,7 +24,7 @@ RUN ./mvnw clean package -DskipTests
 # ==============================================================================
 # Stage 2: Minimal Runtime Environment
 # ==============================================================================
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:25-jre-alpine
 
 # Security best practice: Run as non-root user
 RUN addgroup -S appgroup && adduser -S appuser -G appgroup
