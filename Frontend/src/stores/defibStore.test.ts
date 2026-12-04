@@ -1,6 +1,8 @@
+import { AxiosError, AxiosHeaders } from 'axios'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as defibAudio from '../services/defibAudio.ts'
+import { defibrillatorService } from '../services/defibrillatorService.ts'
 import {
   CHARGE_DURATION_MS,
   DEFAULT_DEFIB_ENERGY,
@@ -133,5 +135,107 @@ describe('defibStore', () => {
     expect(store.chargeProgress).toBe(0)
     expect(store.chargedEnergy).toBeNull()
     expect(stopSoundSpy).toHaveBeenCalled()
+  })
+
+  it('refuses shock when not charged and discharges immediately after delivering a shock', async () => {
+    vi.useFakeTimers()
+    const shockSpy = vi.spyOn(defibrillatorService, 'deliverShock').mockResolvedValue({
+      heartRate: 0,
+      spo2: 98,
+      etco2: 38,
+      respRate: 15,
+      ampScale: 1,
+      sysIbp: 120,
+      diasIbp: 80,
+      temperature: 36.5,
+    })
+    const store = useDefibStore()
+
+    expect(store.canShock).toBe(false)
+    expect(await store.deliverShock('ABC123')).toBe(false)
+    expect(shockSpy).not.toHaveBeenCalled()
+
+    store.startCharge()
+    expect(store.canShock).toBe(false)
+    expect(await store.deliverShock('ABC123')).toBe(false)
+
+    vi.advanceTimersByTime(CHARGE_DURATION_MS)
+    expect(store.isCharged).toBe(true)
+    expect(store.canShock).toBe(true)
+
+    const result = await store.deliverShock('ABC123')
+    expect(result).toBe(true)
+    expect(shockSpy).toHaveBeenCalledWith({ energyJoules: 150, roomCode: 'ABC123' })
+    expect(store.chargeStatus).toBe('idle')
+    expect(store.isCharged).toBe(false)
+    expect(store.canShock).toBe(false)
+    expect(store.chargedEnergy).toBeNull()
+    expect(store.chargeProgress).toBe(0)
+    expect(store.shockError).toBeNull()
+  })
+
+  it('keeps charge intact and records error if delivering shock fails', async () => {
+    vi.useFakeTimers()
+    vi.spyOn(defibrillatorService, 'deliverShock').mockRejectedValue(new Error('Netwerkfout'))
+    const store = useDefibStore()
+
+    store.startCharge()
+    vi.advanceTimersByTime(CHARGE_DURATION_MS)
+
+    const result = await store.deliverShock('ABC123')
+    expect(result).toBe(false)
+    expect(store.isCharged).toBe(true)
+    expect(store.shockError).toBe('Netwerkfout')
+    expect(store.isShocking).toBe(false)
+
+    // Technische Axios 500 JSON-error geeft nette Nederlandse melding i.p.v. 'Request failed...'
+    const headers = new AxiosHeaders()
+    const axios500 = new AxiosError('Request failed with status code 500', 'ERR_BAD_RESPONSE', undefined, undefined, {
+      status: 500,
+      statusText: 'Internal Server Error',
+      headers,
+      config: { headers },
+      data: { status: 500, error: 'Internal Server Error' },
+    })
+    vi.spyOn(defibrillatorService, 'deliverShock').mockRejectedValueOnce(axios500)
+    await store.deliverShock('ABC123')
+    expect(store.shockError).toBe('De schok kon niet worden toegediend. Probeer het opnieuw.')
+
+    // cancelCharge ruimt ook de foutmelding op (bv. bij sluiten dashboard)
+    store.cancelCharge()
+    expect(store.shockError).toBeNull()
+  })
+
+  it('ignores energy changes while a shock request is in flight', async () => {
+    vi.useFakeTimers()
+    let resolveShock!: () => void
+    vi.spyOn(defibrillatorService, 'deliverShock').mockImplementation(
+      () => new Promise((resolve) => {
+        resolveShock = () => resolve({
+          heartRate: 0,
+          spo2: 98,
+          etco2: 38,
+          respRate: 15,
+          ampScale: 1,
+          sysIbp: 120,
+          diasIbp: 80,
+          temperature: 36.5,
+        })
+      })
+    )
+    const store = useDefibStore()
+    store.startCharge()
+    vi.advanceTimersByTime(CHARGE_DURATION_MS)
+
+    const shockPromise = store.deliverShock('ABC123')
+    expect(store.isShocking).toBe(true)
+    store.setEnergy(200)
+    expect(store.selectedEnergy).toBe(150)
+    expect(store.isCharged).toBe(true)
+
+    resolveShock()
+    await shockPromise
+    expect(store.isShocking).toBe(false)
+    expect(store.isCharged).toBe(false)
   })
 })

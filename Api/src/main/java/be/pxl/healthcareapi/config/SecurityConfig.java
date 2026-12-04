@@ -76,6 +76,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/rooms/**")
                         .permitAll()
 
+                        .requestMatchers(HttpMethod.POST, "/api/defibrillator/shock")
+                        .hasRole("CURSIST")
+
                         .requestMatchers("/api/scenarios", "/api/scenarios/**")
                         .hasRole("LECTOR")
 

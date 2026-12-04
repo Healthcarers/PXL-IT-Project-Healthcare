@@ -34,6 +34,7 @@ public class RoomSimulationService {
     public enum Status { READY, RUNNING, PAUSED }
     public enum Action { START, PAUSE, RESTART }
     public record State(RoomScenarioResponse scenario, Status status, long elapsedMillis, VitalsResponse vitals) {}
+    record ShockFlatlineResult(String roomCode, long shockSequence, VitalsSnapshot flatline, VitalsSnapshot scenarioBaseline) {}
 
     private static final Logger log = LoggerFactory.getLogger(RoomSimulationService.class);
     private final RoomRepository rooms;
@@ -66,10 +67,7 @@ public class RoomSimulationService {
     @Transactional
     public VitalsResponse getVitals(String code, UUID userId) {
         Room room = startedRoom(code);
-        if (!room.getOwnerId().equals(userId) &&
-                !participants.existsByRoomIdAndUserId(room.getId(), userId)) {
-            throw new AccessDeniedException("Je neemt niet deel aan deze room.");
-        }
+        requireMember(room, userId);
         RoomSimulationSession session = session(room);
         synchronized (session) {
             return session.status == Status.READY ? null : session.state(clock).vitals();
@@ -129,6 +127,7 @@ public class RoomSimulationService {
                 return session.lecturerState(clock);
             }
             session.vitals = updated;
+            session.shockSequence++;
             if (session.status == Status.READY) session.initial = updated;
             publish(room.getCode(), session);
             return session.lecturerState(clock);
@@ -211,6 +210,13 @@ public class RoomSimulationService {
         return room;
     }
 
+    private void requireMember(Room room, UUID userId) {
+        if (userId == null || (!room.getOwnerId().equals(userId)
+                && !participants.existsByRoomIdAndUserId(room.getId(), userId))) {
+            throw new AccessDeniedException("Je neemt niet deel aan deze room.");
+        }
+    }
+
     private RoomSimulationSession session(Room room) {
         return sessions.computeIfAbsent(room.getCode(), ignored -> createSession(room));
     }
@@ -261,6 +267,49 @@ public class RoomSimulationService {
     private static void resetVitals(RoomSimulationSession session) {
         session.vitals = session.initial;
         session.elapsed = 0;
+        session.shockSequence++;
+    }
+
+    @Transactional
+    ShockFlatlineResult startShockFlatline(String code, UUID userId) {
+        Room room = startedRoom(code);
+        requireMember(room, userId);
+        RoomSimulationSession session = session(room);
+        synchronized (session) {
+            if (session.status == Status.READY) {
+                throw new IllegalStateException("Start eerst het scenario voordat je een schok toedient.");
+            }
+            session.shockSequence++;
+            VitalsSnapshot current = session.vitals;
+            VitalsSnapshot flatline = new VitalsSnapshot(
+                    0.0,
+                    current.spo2(),
+                    current.respRate(),
+                    current.etco2(),
+                    current.ampScale(),
+                    current.sysIbp(),
+                    current.diasIbp(),
+                    current.temperature()
+            );
+            session.vitals = flatline;
+            publish(room.getCode(), session);
+            return new ShockFlatlineResult(room.getCode(), session.shockSequence, flatline, session.initial);
+        }
+    }
+
+    void finishShockRecovery(String roomCode, long expectedSequence, VitalsSnapshot target) {
+        String normalizedCode = roomCode.toUpperCase();
+        RoomSimulationSession session = sessions.get(normalizedCode);
+        if (session == null) {
+            return;
+        }
+        synchronized (session) {
+            if (session.shockSequence != expectedSequence || session.status == Status.READY) {
+                return;
+            }
+            session.vitals = target;
+            publish(normalizedCode, session);
+        }
     }
 
     private static void requireScenario(RoomSimulationSession session) {
