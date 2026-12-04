@@ -9,7 +9,7 @@ import { subscribeTopic } from '../services/stompClient'
 
 vi.mock('../services/refreshService', () => ({ default: { get: vi.fn() } }))
 vi.mock('../services/stompClient', () => ({ connected: ref(true), subscribeTopic: vi.fn() }))
-const first: VitalsResponse = { heartRate: 132.5, spo2: 89, respRate: 26, etco2: 48, ampScale: 1.4, sysIbp: 275, diasIbp: 160 }
+const first: VitalsResponse = { heartRate: 132.5, spo2: 89, respRate: 26, etco2: 48, ampScale: 1.4, sysIbp: 275, diasIbp: 160, temperature: 36.5 }
 const second: VitalsResponse = { ...first, heartRate: 75, sysIbp: 120, diasIbp: 80 }
 const listeners = new Map<string, (vitals: VitalsResponse) => void>()
 const cleanup = vi.fn()

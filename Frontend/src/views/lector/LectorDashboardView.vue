@@ -224,11 +224,13 @@ onUnmounted(() => {
             @toggle-collapse="previewCollapsed = !previewCollapsed"
           />
 
-          <ScenarioPlaybackCard :code="code" :disabled="closingRoom || returningToCreate" />
+          <ScenarioPlaybackCard :code="code" :disabled="closingRoom || returningToCreate"
+            @update:vitals="parameters = { ...parameters, ...$event }" />
         </div>
 
         <ParametersPanel
           v-model:parameters="parameters"
+          :room-code="code"
           :expanded="previewCollapsed"
         />
       </div>

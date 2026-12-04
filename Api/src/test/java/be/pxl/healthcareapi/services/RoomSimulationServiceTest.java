@@ -54,23 +54,30 @@ class RoomSimulationServiceTest {
     void preselectedValuesAndLoadingAnotherScenarioStayIsolatedToTheRoom() {
         Room second = room("DEF456", null);
         when(rooms.findForUpdate("DEF456")).thenReturn(Optional.of(second));
+        assertThat(service.getVitals("abc123", owner)).isNull();
+        assertThat(service.getVitals("DEF456", owner)).isNull();
+
+        service.control("ABC123", owner, START);
         assertThat(service.getVitals("abc123", owner)).isEqualTo(VitalsResponse.from(initial));
-        assertThat(service.getVitals("DEF456", owner)).isEqualTo(VitalsResponse.from(VitalsSnapshot.defaults()));
 
         var nextVitals = new VitalsSnapshot(40, 75, 8, 24, 0.6, 90, 50, 36.5);
         var next = scenario(ScenarioStatus.PUBLISHED, nextVitals);
         when(scenarios.findById(next.getId())).thenReturn(Optional.of(next));
+        clearInvocations(messaging);
         var loaded = service.load("ABC123", owner, next.getId());
         assertThat(loaded.status()).isEqualTo(READY);
         assertThat(loaded.scenario().id()).isEqualTo(next.getId());
-        assertThat(loaded.vitals()).isEqualTo(VitalsResponse.from(initial));
+        assertThat(loaded.vitals()).isEqualTo(VitalsResponse.from(nextVitals));
+        assertThat(service.getVitals("ABC123", owner)).isEqualTo(VitalsResponse.from(initial));
+        assertThat(service.snapshots()).containsEntry("ABC123", initial);
+        verify(messaging, never()).convertAndSend(eq("/topic/rooms/ABC123/vitals"), any(Object.class));
 
         var started = service.control("ABC123", owner, START);
         assertThat(started.vitals()).isEqualTo(VitalsResponse.from(nextVitals));
         assertThat(service.snapshots()).containsEntry("ABC123", nextVitals)
                 .containsEntry("DEF456", VitalsSnapshot.defaults());
         verify(messaging).convertAndSend("/topic/rooms/ABC123/vitals", VitalsResponse.from(nextVitals));
-        verify(messaging, times(2)).convertAndSend("/topic/rooms/ABC123/simulation-changed", Boolean.TRUE);
+        verify(messaging).convertAndSend("/topic/rooms/ABC123/simulation-changed", Boolean.TRUE);
         verify(messaging, never()).convertAndSend(eq("/topic/vitals"), any(Object.class));
     }
 
@@ -143,7 +150,7 @@ class RoomSimulationServiceTest {
                 .isInstanceOf(IllegalStateException.class);
         UUID learner = UUID.randomUUID();
         when(participants.existsByRoomIdAndUserId(room.getId(), learner)).thenReturn(true);
-        assertThat(service.getVitals("ABC123", learner)).isEqualTo(VitalsResponse.from(VitalsSnapshot.defaults()));
+        assertThat(service.getVitals("ABC123", learner)).isNull();
         assertThatThrownBy(() -> service.getVitals("ABC123", UUID.randomUUID()))
                 .isInstanceOf(AccessDeniedException.class);
     }

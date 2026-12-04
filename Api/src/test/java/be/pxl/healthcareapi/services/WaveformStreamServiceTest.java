@@ -111,7 +111,7 @@ public class WaveformStreamServiceTest {
         when(source.periodMs(any())).thenReturn(1000.0);
         when(source.valueAt(anyDouble(), any())).thenAnswer(call -> ((VitalsSnapshot) call.getArgument(1)).sysIbp());
         var svc = service(source);
-        when(simulations.snapshots()).thenReturn(Map.of("ABC123", first, "DEF456", second));
+        when(simulations.streamingSnapshots()).thenReturn(Map.of("ABC123", first, "DEF456", second));
         clock.set(60 * ONE_SECOND_NS);
         svc.publishTick();
         verify(messaging, never()).convertAndSend(eq("/topic/rooms/ABC123/waveform/ibp"), any(Object.class));
@@ -126,7 +126,7 @@ public class WaveformStreamServiceTest {
         verify(messaging).convertAndSend(eq("/topic/rooms/DEF456/waveform/ibp"), any(Object.class));
 
         clearInvocations(messaging);
-        when(simulations.snapshots()).thenReturn(Map.of("DEF456", second));
+        when(simulations.streamingSnapshots()).thenReturn(Map.of("DEF456", second));
         clock.addAndGet(ONE_SECOND_NS);
         svc.publishTick();
         verify(messaging, never()).convertAndSend(eq("/topic/rooms/ABC123/waveform/ibp"), any(Object.class));

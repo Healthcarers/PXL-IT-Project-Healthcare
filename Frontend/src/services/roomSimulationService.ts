@@ -24,4 +24,7 @@ export const roomSimulationService = {
   async control(code: string, action: SimulationAction) {
     return (await api.post<RoomSimulation>(path(code), { action })).data
   },
+  async updateVitals(code: string, update: Partial<VitalsResponse>) {
+    return (await api.patch<RoomSimulation>(`${path(code)}/vitals`, update)).data
+  },
 }

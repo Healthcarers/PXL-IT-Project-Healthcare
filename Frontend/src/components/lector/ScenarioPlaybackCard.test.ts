@@ -12,7 +12,7 @@ vi.mock('../../services/roomSimulationService', () => ({
 vi.mock('../../services/scenarioService', () => ({ scenarioService: { list: vi.fn() } }))
 vi.mock('../../services/stompClient', () => ({ connected: ref(true), subscribeTopic: vi.fn(() => vi.fn()) }))
 
-const vitals = { heartRate: 132, spo2: 89, respRate: 26, etco2: 48, ampScale: 1.4, sysIbp: 275, diasIbp: 160 }
+const vitals = { heartRate: 132, spo2: 89, respRate: 26, etco2: 48, ampScale: 1.4, sysIbp: 275, diasIbp: 160, temperature: 36.5 }
 const scenario: Scenario = {
   id: 'scenario-1', name: 'Acute oefening', description: 'Oefening', status: 'PUBLISHED',
   initialVitals: vitals, feedbackItems: ['Evaluatie'],

@@ -3,11 +3,13 @@ package be.pxl.healthcareapi.controllers;
 import be.pxl.healthcareapi.dto.VitalsResponse;
 import be.pxl.healthcareapi.dto.LoadScenarioRequest;
 import be.pxl.healthcareapi.dto.SimulationControlRequest;
+import be.pxl.healthcareapi.dto.VitalsUpdateRequest;
 import be.pxl.healthcareapi.exception.BadRequestException;
 import be.pxl.healthcareapi.services.RoomSimulationService;
 import jakarta.validation.Valid;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
@@ -22,8 +24,10 @@ public class RoomSimulationController {
     }
 
     @GetMapping("/vitals")
-    public VitalsResponse vitals(@PathVariable String code, @AuthenticationPrincipal Jwt jwt) {
-        return simulations.getVitals(code, userId(jwt));
+    public ResponseEntity<VitalsResponse> vitals(@PathVariable String code,
+                                                 @AuthenticationPrincipal Jwt jwt) {
+        VitalsResponse vitals = simulations.getVitals(code, userId(jwt));
+        return vitals == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(vitals);
     }
 
     @GetMapping("/simulation")
@@ -41,6 +45,12 @@ public class RoomSimulationController {
     public RoomSimulationService.State control(@PathVariable String code, @AuthenticationPrincipal Jwt jwt,
                                                @Valid @RequestBody SimulationControlRequest request) {
         return simulations.control(code, userId(jwt), request.action());
+    }
+
+    @PatchMapping("/simulation/vitals")
+    public RoomSimulationService.State updateVitals(@PathVariable String code, @AuthenticationPrincipal Jwt jwt,
+                                                    @RequestBody VitalsUpdateRequest request) {
+        return simulations.updateVitals(code, userId(jwt), request);
     }
 
     private static UUID userId(Jwt jwt) {

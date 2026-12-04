@@ -3,18 +3,8 @@ import api from "../services/refreshService.ts";
 import { connected, subscribeTopic } from "../services/stompClient.ts";
 import { monitorTopic, useMonitorRoom } from "./useMonitorRoom";
 
-import type { VitalsResponse } from "../types/vitals";
 export type { VitalsResponse } from "../types/vitals";
-
-export interface VitalsResponse {
-    heartRate: number;
-    spo2: number;
-    etco2: number;
-    respRate: number;
-    ampScale: number;
-    sysIbp: number;
-    diasIbp: number;
-}
+import type { VitalsResponse } from "../types/vitals";
 
 export function useVitals() {
     const room = useMonitorRoom();
@@ -30,29 +20,16 @@ export function useVitals() {
             vitals.value = null;
             error.value = "";
 
-            const unsubscribe = subscribeTopic<VitalsResponse>(
+            const unsubscribe = subscribeTopic<VitalsResponse | { available: false }>(
                 monitorTopic(code, "vitals"),
                 (msg) => {
                     if (!active) return;
 
                     receivedMessage = true;
-                    vitals.value = msg;
+                    vitals.value = "available" in msg ? null : msg;
                     error.value = "";
                 }
             );
-function normalize(v: VitalsResponse): VitalsResponse {
-    return {
-        heartRate: Math.round(v.heartRate),
-        spo2: Math.round(v.spo2),
-        etco2: Math.round(v.etco2),
-        respRate: Math.round(v.respRate),
-        ampScale: v.ampScale,
-        sysIbp: Math.round(v.sysIbp),
-        diasIbp: Math.round(v.diasIbp),
-        temperature: v.temperature,
-    };
-}
-
             onCleanup(() => {
                 active = false;
                 unsubscribe();
@@ -68,7 +45,7 @@ function normalize(v: VitalsResponse): VitalsResponse {
                 const response = await api.get<VitalsResponse>(path);
 
                 if (active && !receivedMessage) {
-                    vitals.value = response.data;
+                    vitals.value = response.data || null;
                     error.value = "";
                 }
             } catch (cause) {

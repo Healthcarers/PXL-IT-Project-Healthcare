@@ -137,8 +137,12 @@ class HealthcareApiApplicationTests {
         roomService.startRoom(room.getCode(), owner);
         roomService.startRoom(other.getCode(), otherOwner);
         var root = "/api/rooms/" + room.getCode();
+        try (var http = HttpClient.newHttpClient()) {
+            assertEquals(204, http.send(request(root + "/vitals", learner, Role.CURSIST).GET().build(),
+                    HttpResponse.BodyHandlers.discarding()).statusCode());
+        }
+        simulations.control(room.getCode(), owner, RoomSimulationService.Action.START);
         var expected = objectMapper.valueToTree(scenario.initialVitals());
-        var defaults = objectMapper.valueToTree(VitalsResponse.from(VitalsSnapshot.defaults()));
         var received = new LinkedBlockingQueue<String>();
         var otherReceived = new LinkedBlockingQueue<String>();
         var waves = new LinkedBlockingQueue<String>();
@@ -153,7 +157,7 @@ class HealthcareApiApplicationTests {
             assertEquals(expected, objectMapper.readTree(first.body()));
             var otherBefore = http.send(request("/api/rooms/" + other.getCode() + "/vitals", otherOwner, Role.LECTOR)
                     .GET().build(), HttpResponse.BodyHandlers.ofString());
-            assertEquals(defaults, objectMapper.readTree(otherBefore.body()));
+            assertEquals(204, otherBefore.statusCode());
 
             var session = stomp.connectAsync("ws://localhost:" + port + "/ws", new StompSessionHandlerAdapter() {})
                     .get(5, TimeUnit.SECONDS);
@@ -186,6 +190,7 @@ class HealthcareApiApplicationTests {
         roomService.assignScenario(room.getCode(), owner, scenario.id());
         roomService.joinRoom(room.getCode(), learner);
         roomService.startRoom(room.getCode(), owner);
+        simulations.control(room.getCode(), owner, RoomSimulationService.Action.START);
         var waves = new LinkedBlockingQueue<String>();
         var stomp = new WebSocketStompClient(new StandardWebSocketClient());
         stomp.setMessageConverter(new SimpleMessageConverter());

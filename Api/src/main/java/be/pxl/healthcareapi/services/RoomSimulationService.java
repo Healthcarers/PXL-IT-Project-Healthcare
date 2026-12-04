@@ -5,6 +5,7 @@ import be.pxl.healthcareapi.domein.RoomStatus;
 import be.pxl.healthcareapi.domein.ScenarioStatus;
 import be.pxl.healthcareapi.domein.VitalsSnapshot;
 import be.pxl.healthcareapi.dto.RoomScenarioResponse;
+import be.pxl.healthcareapi.dto.VitalsUpdateRequest;
 import be.pxl.healthcareapi.dto.VitalsResponse;
 import be.pxl.healthcareapi.exception.NotFoundException;
 import be.pxl.healthcareapi.repositories.RoomParticipantRepository;
@@ -22,6 +23,7 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.Map;
+import java.util.HashMap;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.LongSupplier;
@@ -58,7 +60,7 @@ public class RoomSimulationService {
 
     @Transactional
     public State get(String code, UUID userId) {
-        return session(hostRoom(code, userId)).state(clock);
+        return session(hostRoom(code, userId)).lecturerState(clock);
     }
 
     @Transactional
@@ -68,7 +70,10 @@ public class RoomSimulationService {
                 !participants.existsByRoomIdAndUserId(room.getId(), userId)) {
             throw new AccessDeniedException("Je neemt niet deel aan deze room.");
         }
-        return session(room).state(clock).vitals();
+        RoomSimulationSession session = session(room);
+        synchronized (session) {
+            return session.status == Status.READY ? null : session.state(clock).vitals();
+        }
     }
 
     @Transactional
@@ -81,12 +86,10 @@ public class RoomSimulationService {
         }
         RoomSimulationSession session = session(room);
         synchronized (session) {
-            session.scenario = RoomScenarioResponse.from(scenario);
-            session.initial = scenario.getInitialVitals();
-            session.status = Status.READY;
-            session.elapsed = 0;
-            publish(room.getCode(), session);
-            return session.state(clock);
+            session.pendingScenario = RoomScenarioResponse.from(scenario);
+            session.pendingInitial = scenario.getInitialVitals();
+            session.pendingVitals = session.pendingInitial;
+            return session.lecturerState(clock);
         }
     }
 
@@ -101,12 +104,54 @@ public class RoomSimulationService {
         }
     }
 
+    @Transactional
+    public State updateVitals(String code, UUID userId, VitalsUpdateRequest update) {
+        Room room = hostRoom(code, userId);
+        RoomSimulationSession session = session(room);
+        synchronized (session) {
+            boolean editingPending = session.pendingScenario != null;
+            VitalsSnapshot current = editingPending ? session.pendingVitals : session.vitals;
+            VitalsSnapshot updated = new VitalsSnapshot(
+                    value(update.heartRate(), current.heartRate()),
+                    value(update.spo2(), current.spo2()),
+                    value(update.respRate(), current.respRate()),
+                    value(update.etco2(), current.etco2()),
+                    value(update.ampScale(), current.ampScale()),
+                    value(update.sysIbp(), current.sysIbp()),
+                    value(update.diasIbp(), current.diasIbp()),
+                    value(update.temperature(), current.temperature()));
+            if (editingPending) {
+                session.pendingVitals = updated;
+                session.pendingInitial = updated;
+                return session.lecturerState(clock);
+            }
+            session.vitals = updated;
+            if (session.status == Status.READY) session.initial = updated;
+            publish(room.getCode(), session);
+            return session.lecturerState(clock);
+        }
+    }
+
+    private static double value(Double update, double current) {
+        return update == null ? current : update;
+    }
+
     public Map<String, VitalsSnapshot> snapshots() {
         return sessions.entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey, entry -> {
             synchronized (entry.getValue()) {
                 return entry.getValue().vitals;
             }
         }));
+    }
+
+    public Map<String, VitalsSnapshot> streamingSnapshots() {
+        Map<String, VitalsSnapshot> visible = new HashMap<>();
+        sessions.forEach((code, session) -> {
+            synchronized (session) {
+                if (session.status != Status.READY) visible.put(code, session.vitals);
+            }
+        });
+        return visible;
     }
 
     public void endAfterCommit(String code) {
@@ -151,6 +196,9 @@ public class RoomSimulationService {
     }
 
     private void applyAction(RoomSimulationSession session, Action action) {
+        if ((action == Action.START || action == Action.RESTART) && session.pendingScenario != null) {
+            session.activatePending();
+        }
         switch (action) {
             case START -> start(session);
             case PAUSE -> pause(session);
@@ -194,7 +242,10 @@ public class RoomSimulationService {
 
     private void publish(String code, RoomSimulationSession session) {
         try {
-            messaging.convertAndSend("/topic/rooms/" + code + "/vitals", VitalsResponse.from(session.vitals));
+            Object update = session.status == Status.READY
+                    ? Map.of("available", false)
+                    : VitalsResponse.from(session.vitals);
+            messaging.convertAndSend("/topic/rooms/" + code + "/vitals", update);
             messaging.convertAndSend("/topic/rooms/" + code + "/simulation-changed", Boolean.TRUE);
         } catch (MessagingException exception) {
             log.warn("Kon de simulatie-update voor room {} niet versturen.", code, exception);

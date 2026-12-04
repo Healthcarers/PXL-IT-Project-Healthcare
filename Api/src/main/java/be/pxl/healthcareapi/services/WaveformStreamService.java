@@ -65,7 +65,7 @@ public class WaveformStreamService {
         double elapsedSec = (nanoClock.getAsLong() - startNanos) / 1e9;
         publisher.publish(streams, vitals, elapsedSec, "/topic/waveform/");
 
-        var roomVitals = simulations.snapshots();
+        var roomVitals = simulations.streamingSnapshots();
         roomStreams.keySet().retainAll(roomVitals.keySet());
         roomVitals.forEach((code, snapshot) -> {
             var channels = roomStreams.computeIfAbsent(code, ignored -> streams.stream().map(stream -> {
