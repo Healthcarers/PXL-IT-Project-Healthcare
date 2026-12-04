@@ -51,8 +51,7 @@ function stepBy(delta: number) {
     :class="isOutOfRange ? 'border-[#ef4444]' : 'border-[#25252d]'"
   >
     <div
-      class="flex h-full gap-4"
-      :class="horizontal ? 'flex-row items-center' : 'flex-col justify-between'"
+      class="flex h-full flex-col items-center gap-3"
     >
       <div class="flex justify-center">
         <RotaryDialGauge
@@ -69,17 +68,14 @@ function stepBy(delta: number) {
         />
       </div>
 
-      <div class="flex min-w-0 flex-1 flex-col justify-center">
-        <div class="flex items-baseline gap-1.5">
+      <div class="flex min-w-0 w-full flex-1 flex-col items-center justify-center text-center">
+        <div class="flex items-baseline justify-center gap-1.5">
           <span class="text-sm font-bold text-[#22c55e]">HF</span>
           <span class="text-xs text-[#8e8e99]">{{ bounds.unit }}</span>
         </div>
 
         <div
-          class="mt-1.5 flex gap-3"
-          :class="
-            horizontal ? 'flex-col items-start' : 'items-center justify-between'
-          "
+          class="mt-1.5 flex flex-col items-center gap-2"
         >
           <span
             data-testid="hf-value"

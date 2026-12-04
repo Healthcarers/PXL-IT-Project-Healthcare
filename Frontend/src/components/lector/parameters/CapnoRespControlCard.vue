@@ -78,8 +78,7 @@ function stepBy(delta: number) {
     :class="isOutOfRange ? 'border-[#ef4444]' : 'border-[#25252d]'"
   >
     <div
-      class="flex h-full gap-4"
-      :class="horizontal ? 'flex-row items-center' : 'flex-col justify-between'"
+      class="flex h-full flex-col items-center gap-3"
     >
       <div class="flex justify-center">
         <RotaryDialGauge
@@ -100,9 +99,9 @@ function stepBy(delta: number) {
         />
       </div>
 
-      <div class="flex min-w-0 flex-1 flex-col justify-center">
+      <div class="flex min-w-0 w-full flex-1 flex-col items-center justify-center text-center">
         <div
-          class="flex items-center gap-3.5"
+          class="flex items-center justify-center gap-3.5"
           role="radiogroup"
           aria-label="Kies etCO2 of ademhalingsfrequentie"
         >
@@ -152,12 +151,9 @@ function stepBy(delta: number) {
         </div>
 
         <div
-          class="mt-1.5 flex gap-3"
-          :class="
-            horizontal ? 'flex-col items-start' : 'items-center justify-between'
-          "
+          class="mt-1.5 flex flex-col items-center gap-2"
         >
-          <div class="flex items-baseline gap-1.5">
+          <div class="flex items-baseline justify-center gap-1.5">
             <span
               data-testid="capno-resp-value"
               class="text-3xl font-extrabold leading-none tabular-nums sm:text-4xl"
