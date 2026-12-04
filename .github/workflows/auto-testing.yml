@@ -156,11 +156,11 @@ jobs:
           done
 
           echo "Seeding E2E accounts (cursist@test.com and lector@test.com)..."
-          curl -s -X POST http://localhost:8090/api/auth/register \
+          curl -fsS -X POST http://localhost:8090/api/auth/register \
             -H "Content-Type: application/json" \
             -d '{"firstname":"Test","lastname":"Cursist","email":"cursist@test.com","password":"test1234","passwordRepeated":"test1234"}' >/dev/null
 
-          curl -s -X POST http://localhost:8090/api/auth/register \
+          curl -fsS -X POST http://localhost:8090/api/auth/register \
             -H "Content-Type: application/json" \
             -d '{"firstname":"Test","lastname":"Lector","email":"lector@test.com","password":"test1234","passwordRepeated":"test1234"}' >/dev/null
 
@@ -168,13 +168,13 @@ jobs:
             -c "UPDATE person SET role = 1 WHERE email = 'lector@test.com';"
 
           echo "Logging in as lector@test.com and seeding a PUBLISHED scenario for E2E room tests..."
-          curl -s -c /tmp/lector_cookies.txt -X POST http://localhost:8090/api/auth/login \
+          curl -fsS -c /tmp/lector_cookies.txt -X POST http://localhost:8090/api/auth/login \
             -H "Content-Type: application/json" \
             -d '{"email":"lector@test.com","password":"test1234"}' >/dev/null
 
-          curl -s -b /tmp/lector_cookies.txt -X POST http://localhost:8090/api/scenarios \
+          curl -sS --fail-with-body -b /tmp/lector_cookies.txt -X POST http://localhost:8090/api/scenarios \
             -H "Content-Type: application/json" \
-            -d '{"name":"E2E Standaard Scenario","description":"Automatisch aangemaakt scenario voor Playwright E2E tests","initialVitals":{"heartRate":75,"spo2":98,"etco2":38,"respRate":16,"ampScale":1.0,"sysBp":120,"diasBp":80,"temperature":37.0},"feedbackItems":["Controleer vitale parameters"],"status":"PUBLISHED"}' >/dev/null
+            -d '{"name":"E2E Standaard Scenario","description":"Automatisch aangemaakt scenario voor Playwright E2E tests","initialVitals":{"heartRate":75,"spo2":98,"etco2":38,"respRate":16,"ampScale":1.0,"sysIbp":120,"diasIbp":80,"temperature":37.0},"feedbackItems":["Controleer vitale parameters"],"status":"PUBLISHED"}'
 
       - name: Install Frontend Dependencies & Playwright Chromium
         if: steps.check_e2e.outputs.exists == 'true'
@@ -190,6 +190,9 @@ jobs:
           CI: 'true'
           VITE_API_BASE_URL: http://localhost:8090/api
           VITE_WS_BASE_URL: ws://localhost:8090/ws
+          E2E_API_URL: http://localhost:8090/api
+          E2E_LECTOR_EMAIL: lector@test.com
+          E2E_LECTOR_PASSWORD: test1234
           PLAYWRIGHT_JUNIT_OUTPUT_NAME: playwright-junit.xml
         run: npx playwright test --reporter=list,junit
 
