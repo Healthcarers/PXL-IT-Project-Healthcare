@@ -11,6 +11,7 @@ import Spo2ControlCard from "./parameters/Spo2ControlCard.vue";
 import CapnoRespControlCard from "./parameters/CapnoRespControlCard.vue";
 import type { CapnoRespMode } from "../../types/lector";
 import BloodPressureControlCard from "./parameters/BloodPressureControlCard.vue";
+import TemperatureControlComponent from "./parameters/temperature/TemperatureControlComponent.vue";
 
 const store = useParameterStore();
 
@@ -131,6 +132,16 @@ function updateParam<K extends keyof Parameters>(
         @update:resp-rate="updateParam('respRate', $event)"
         @out-of-range="handleOutOfRange($event)"
       />
+
+      <div class="col-span-full w-full">
+        <TemperatureControlComponent
+          :model-value="props.parameters.temperature"
+          horizontal
+          :out-of-range="outOfRangeKey === 'temperature'"
+          @update:model-value="updateParam('temperature', $event)"
+          @out-of-range="handleOutOfRange('temperature')"
+        />
+      </div>
     </div>
   </section>
 </template>
