@@ -67,10 +67,7 @@ public class RoomSimulationService {
     @Transactional
     public VitalsResponse getVitals(String code, UUID userId) {
         Room room = startedRoom(code);
-        if (!room.getOwnerId().equals(userId) &&
-                !participants.existsByRoomIdAndUserId(room.getId(), userId)) {
-            throw new AccessDeniedException("Je neemt niet deel aan deze room.");
-        }
+        requireMember(room, userId);
         RoomSimulationSession session = session(room);
         synchronized (session) {
             return session.status == Status.READY ? null : session.state(clock).vitals();
@@ -130,6 +127,7 @@ public class RoomSimulationService {
                 return session.lecturerState(clock);
             }
             session.vitals = updated;
+            session.shockSequence++;
             if (session.status == Status.READY) session.initial = updated;
             publish(room.getCode(), session);
             return session.lecturerState(clock);
@@ -212,6 +210,13 @@ public class RoomSimulationService {
         return room;
     }
 
+    private void requireMember(Room room, UUID userId) {
+        if (userId == null || (!room.getOwnerId().equals(userId)
+                && !participants.existsByRoomIdAndUserId(room.getId(), userId))) {
+            throw new AccessDeniedException("Je neemt niet deel aan deze room.");
+        }
+    }
+
     private RoomSimulationSession session(Room room) {
         return sessions.computeIfAbsent(room.getCode(), ignored -> createSession(room));
     }
@@ -266,8 +271,9 @@ public class RoomSimulationService {
     }
 
     @Transactional
-    ShockFlatlineResult startShockFlatline(String code) {
+    ShockFlatlineResult startShockFlatline(String code, UUID userId) {
         Room room = startedRoom(code);
+        requireMember(room, userId);
         RoomSimulationSession session = session(room);
         synchronized (session) {
             if (session.status == Status.READY) {

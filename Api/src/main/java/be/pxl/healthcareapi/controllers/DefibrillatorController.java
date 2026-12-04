@@ -2,13 +2,18 @@ package be.pxl.healthcareapi.controllers;
 
 import be.pxl.healthcareapi.dto.DefibrillatorShockRequest;
 import be.pxl.healthcareapi.dto.VitalsResponse;
+import be.pxl.healthcareapi.exception.BadRequestException;
 import be.pxl.healthcareapi.services.DefibrillatorService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.UUID;
 
 /**
  * Endpoints voor het bedienen van de defibrillator tijdens een simulatie.
@@ -26,7 +31,23 @@ public class DefibrillatorController {
      * Dient een defibrillatorschok toe en retourneert de directe vitals (flatline vóór herstel).
      */
     @PostMapping("/shock")
-    public ResponseEntity<VitalsResponse> shock(@Valid @RequestBody DefibrillatorShockRequest request) {
-        return ResponseEntity.ok(VitalsResponse.from(defibrillatorService.deliverShock(request)));
+    public ResponseEntity<VitalsResponse> shock(
+            @Valid @RequestBody DefibrillatorShockRequest request,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+        return ResponseEntity.ok(VitalsResponse.from(
+                defibrillatorService.deliverShock(request, userId(jwt))
+        ));
+    }
+
+    private static UUID userId(Jwt jwt) {
+        if (jwt == null || jwt.getSubject() == null) {
+            throw new BadRequestException("Ongeldige gebruikers-ID");
+        }
+        try {
+            return UUID.fromString(jwt.getSubject());
+        } catch (IllegalArgumentException exception) {
+            throw new BadRequestException("Ongeldige gebruikers-ID");
+        }
     }
 }

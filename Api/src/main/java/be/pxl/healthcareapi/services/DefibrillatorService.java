@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -38,6 +39,8 @@ public class DefibrillatorService {
     private static final double MIN_HEALTHY_SPO2 = 90.0;
     private static final double MIN_HEALTHY_SYS_IBP = 80.0;
 
+    private record ScheduledRecovery(long sequence, ScheduledFuture<?> future) {}
+
     private final VitalsRepository vitalsRepository;
     private final RoomSimulationService roomSimulationService;
     private final SimpMessagingTemplate messaging;
@@ -47,7 +50,7 @@ public class DefibrillatorService {
 
     private final Object globalShockLock = new Object();
     private final AtomicLong globalShockSequence = new AtomicLong(0);
-    private final Map<String, ScheduledFuture<?>> pendingRecoveries = new ConcurrentHashMap<>();
+    private final Map<String, ScheduledRecovery> pendingRecoveries = new ConcurrentHashMap<>();
 
     @Autowired
     public DefibrillatorService(VitalsRepository vitalsRepository,
@@ -93,7 +96,11 @@ public class DefibrillatorService {
 
     @PreDestroy
     public void shutdown() {
-        pendingRecoveries.forEach((ignored, future) -> future.cancel(false));
+        pendingRecoveries.forEach((ignored, recovery) -> {
+            if (recovery.future() != null) {
+                recovery.future().cancel(false);
+            }
+        });
         pendingRecoveries.clear();
         if (ownsScheduler) {
             scheduler.shutdownNow();
@@ -101,16 +108,16 @@ public class DefibrillatorService {
     }
 
     /**
-     * Dien een defibrillatorschok toe: zet de hartslag direct op 0 (flatline)
-     * en plant herstel na de geconfigureerde pauze in.
+     * Dien een defibrillatorschok toe voor de ingelogde gebruiker: zet de hartslag direct
+     * op 0 (flatline) en plant herstel na de geconfigureerde pauze in.
      */
-    public VitalsSnapshot deliverShock(DefibrillatorShockRequest request) {
+    public VitalsSnapshot deliverShock(DefibrillatorShockRequest request, UUID userId) {
         if (request == null || request.energyJoules() == null) {
             throw new IllegalArgumentException("Energie in joules is verplicht");
         }
 
         if (request.roomCode() != null && !request.roomCode().isBlank()) {
-            return deliverRoomShock(request.roomCode().trim());
+            return deliverRoomShock(request.roomCode().trim(), userId);
         }
         return deliverGlobalShock();
     }
@@ -128,16 +135,21 @@ public class DefibrillatorService {
         return isHealthyBaseline(baseline) ? baseline : VitalsSnapshot.defaults();
     }
 
-    private VitalsSnapshot deliverRoomShock(String roomCode) {
-        RoomSimulationService.ShockFlatlineResult result = roomSimulationService.startShockFlatline(roomCode);
+    int pendingRecoveryCount() {
+        return pendingRecoveries.size();
+    }
+
+    private VitalsSnapshot deliverRoomShock(String roomCode, UUID userId) {
+        RoomSimulationService.ShockFlatlineResult result =
+                roomSimulationService.startShockFlatline(roomCode, userId);
         VitalsSnapshot recoveryTarget = resolveRecoveryTarget(result.scenarioBaseline());
 
-        scheduleRecovery(result.roomCode(), () ->
-                safeRun(() -> roomSimulationService.finishShockRecovery(
+        scheduleRecovery(result.roomCode(), result.shockSequence(), () ->
+                roomSimulationService.finishShockRecovery(
                         result.roomCode(),
                         result.shockSequence(),
                         recoveryTarget
-                ))
+                )
         );
         return result.flatline();
     }
@@ -149,19 +161,30 @@ public class DefibrillatorService {
             VitalsSnapshot flatline = vitalsRepository.update(current -> withHeartRate(current, 0.0));
             broadcastGlobal(flatline);
 
-            scheduleRecovery(GLOBAL_RECOVERY_KEY, () ->
-                    safeRun(() -> completeGlobalRecovery(sequence, recoveryTarget))
+            scheduleRecovery(GLOBAL_RECOVERY_KEY, sequence, () ->
+                    completeGlobalRecovery(sequence, recoveryTarget)
             );
             return flatline;
         }
     }
 
-    private void scheduleRecovery(String key, Runnable task) {
-        pendingRecoveries.compute(key, (ignored, previous) -> {
-            if (previous != null) {
-                previous.cancel(false);
+    private void scheduleRecovery(String key, long sequence, Runnable task) {
+        pendingRecoveries.compute(key, (ignored, existing) -> {
+            if (existing != null && existing.sequence() > sequence) {
+                return existing;
             }
-            return scheduler.schedule(task, recoveryDelay.toMillis(), TimeUnit.MILLISECONDS);
+            if (existing != null && existing.future() != null) {
+                existing.future().cancel(false);
+            }
+            ScheduledFuture<?> nextFuture = scheduler.schedule(() -> {
+                try {
+                    safeRun(task);
+                } finally {
+                    pendingRecoveries.computeIfPresent(key,
+                            (ignoredKey, current) -> current.sequence() == sequence ? null : current);
+                }
+            }, recoveryDelay.toMillis(), TimeUnit.MILLISECONDS);
+            return new ScheduledRecovery(sequence, nextFuture);
         });
     }
 

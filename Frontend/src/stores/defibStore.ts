@@ -63,19 +63,19 @@ export const useDefibStore = defineStore('defib', () => {
     chargeStatus.value = 'idle'
     chargeProgress.value = 0
     chargedEnergy.value = null
+    shockError.value = null
   }
 
   function setEnergy(joules: number | null) {
+    if (isShocking.value) return
     if (joules === null) {
       selectedEnergy.value = null
-      shockError.value = null
       cancelCharge()
       return
     }
     const next = normalizeDefibEnergy(joules)
     if (next !== selectedEnergy.value) {
       selectedEnergy.value = next
-      shockError.value = null
       cancelCharge()
     }
   }
@@ -140,6 +140,21 @@ export const useDefibStore = defineStore('defib', () => {
       const data = err.response?.data
       if (typeof data === 'string' && data.trim()) {
         return data
+      }
+      if (
+        data &&
+        typeof data === 'object' &&
+        'message' in data &&
+        typeof data.message === 'string' &&
+        data.message.trim()
+      ) {
+        return data.message
+      }
+      if (err.response?.status === 403) {
+        return 'Je hebt geen toegang om in deze room een schok toe te dienen.'
+      }
+      if (err.response) {
+        return 'De schok kon niet worden toegediend. Probeer het opnieuw.'
       }
     }
     if (err instanceof Error && err.message.trim()) {

@@ -1,3 +1,4 @@
+import { AxiosError, AxiosHeaders } from 'axios'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as defibAudio from '../services/defibAudio.ts'
@@ -186,5 +187,55 @@ describe('defibStore', () => {
     expect(store.isCharged).toBe(true)
     expect(store.shockError).toBe('Netwerkfout')
     expect(store.isShocking).toBe(false)
+
+    // Technische Axios 500 JSON-error geeft nette Nederlandse melding i.p.v. 'Request failed...'
+    const headers = new AxiosHeaders()
+    const axios500 = new AxiosError('Request failed with status code 500', 'ERR_BAD_RESPONSE', undefined, undefined, {
+      status: 500,
+      statusText: 'Internal Server Error',
+      headers,
+      config: { headers },
+      data: { status: 500, error: 'Internal Server Error' },
+    })
+    vi.spyOn(defibrillatorService, 'deliverShock').mockRejectedValueOnce(axios500)
+    await store.deliverShock('ABC123')
+    expect(store.shockError).toBe('De schok kon niet worden toegediend. Probeer het opnieuw.')
+
+    // cancelCharge ruimt ook de foutmelding op (bv. bij sluiten dashboard)
+    store.cancelCharge()
+    expect(store.shockError).toBeNull()
+  })
+
+  it('ignores energy changes while a shock request is in flight', async () => {
+    vi.useFakeTimers()
+    let resolveShock!: () => void
+    vi.spyOn(defibrillatorService, 'deliverShock').mockImplementation(
+      () => new Promise((resolve) => {
+        resolveShock = () => resolve({
+          heartRate: 0,
+          spo2: 98,
+          etco2: 38,
+          respRate: 15,
+          ampScale: 1,
+          sysIbp: 120,
+          diasIbp: 80,
+          temperature: 36.5,
+        })
+      })
+    )
+    const store = useDefibStore()
+    store.startCharge()
+    vi.advanceTimersByTime(CHARGE_DURATION_MS)
+
+    const shockPromise = store.deliverShock('ABC123')
+    expect(store.isShocking).toBe(true)
+    store.setEnergy(200)
+    expect(store.selectedEnergy).toBe(150)
+    expect(store.isCharged).toBe(true)
+
+    resolveShock()
+    await shockPromise
+    expect(store.isShocking).toBe(false)
+    expect(store.isCharged).toBe(false)
   })
 })
