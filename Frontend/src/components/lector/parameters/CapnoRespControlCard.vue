@@ -9,6 +9,7 @@ const props = withDefaults(
   defineProps<{
     etco2: number;
     respRate: number;
+    roomCode: string;
     horizontal?: boolean;
     outOfRangeMode?: CapnoRespMode | null;
   }>(),
@@ -56,7 +57,7 @@ function updateCurrentValue(nextValue: number) {
 }
 
 async function handleChange(value: number) {
-  await store.changeParameters(mode.value, value);
+  await store.changeParameters(mode.value, value, props.roomCode);
 }
 
 function stepBy(delta: number) {

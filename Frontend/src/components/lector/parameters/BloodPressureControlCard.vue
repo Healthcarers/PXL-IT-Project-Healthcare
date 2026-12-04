@@ -6,7 +6,7 @@ import { useParameterStore } from "../../../stores/ParameterStore.ts";
 
 const store = useParameterStore();
 const props = withDefaults(
-  defineProps<{ systolic: number; diastolic: number; horizontal?: boolean }>(),
+defineProps<{ systolic: number; diastolic: number; roomCode: string; horizontal?: boolean }>(),
   { horizontal: false },
 );
 const emit = defineEmits<{
@@ -33,7 +33,7 @@ function updateActiveValue(value: number) {
 
 async function handleChange(value: number) {
   const key = activeTarget.value === "systolic" ? "sysIbp" : "diasIbp";
-  await store.changeParameters(key, value);
+  await store.changeParameters(key, value, props.roomCode);
 }
 
 function stepBy(delta: number) {
