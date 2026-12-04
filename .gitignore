@@ -51,3 +51,7 @@ override.tf.json
 *_override.tf.json
 .terraformrc
 terraform.rc
+
+Frontend/playwright-report/
+Frontend/test-results/
+Frontend/playwright-junit.xml
