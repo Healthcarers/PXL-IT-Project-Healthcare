@@ -70,7 +70,7 @@ export const PARAMETER_BOUNDS: Record<ParameterKey, ParameterBounds> = {
     step: 1,
     unit: "%",
     rangeLabel: "bereik 0–100 %",
-    outOfRangeLabel: "buiten bereik 10–100",
+    outOfRangeLabel: "buiten bereik 0–100",
     errorMessage:
       "De SpO₂ moet tussen 0 en 100 % liggen. De waarde is niet doorgestuurd naar de cursisten.",
   },
