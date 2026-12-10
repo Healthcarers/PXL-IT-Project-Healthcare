@@ -95,13 +95,36 @@ output "log_analytics_workspace_name" {
 }
 
 output "dashboard_name" {
-  description = "Name of the Azure Portal Monitoring Dashboard"
-  value       = azurerm_portal_dashboard.monitoring.name
+  description = "Name of the primary Load Testing, Scaling & Load Balancing Azure Portal Dashboard"
+  value       = azurerm_portal_dashboard.dashboards["load_scaling"].name
 }
 
 output "dashboard_url" {
-  description = "Direct Azure Portal URL for the live monitoring, scaling & security dashboard"
-  value       = "https://portal.azure.com/#@${data.azurerm_client_config.current.tenant_id}/dashboard/arm${azurerm_portal_dashboard.monitoring.id}"
+  description = "Direct Azure Portal URL for the primary Load Testing, Scaling & Load Balancing dashboard"
+  value       = "https://portal.azure.com/#@${data.azurerm_client_config.current.tenant_id}/dashboard/arm${azurerm_portal_dashboard.dashboards["load_scaling"].id}"
+}
+
+output "dashboard_load_scaling_url" {
+  description = "Direct Azure Portal URL for the Load Testing, Scaling & Load Balancing dashboard"
+  value       = "https://portal.azure.com/#@${data.azurerm_client_config.current.tenant_id}/dashboard/arm${azurerm_portal_dashboard.dashboards["load_scaling"].id}"
+}
+
+output "dashboard_availability_security_url" {
+  description = "Direct Azure Portal URL for the Availability, Security & Incidents dashboard"
+  value       = "https://portal.azure.com/#@${data.azurerm_client_config.current.tenant_id}/dashboard/arm${azurerm_portal_dashboard.dashboards["availability_security"].id}"
+}
+
+output "dashboard_compute_database_url" {
+  description = "Direct Azure Portal URL for the Compute & Database Resources dashboard"
+  value       = "https://portal.azure.com/#@${data.azurerm_client_config.current.tenant_id}/dashboard/arm${azurerm_portal_dashboard.dashboards["compute_database"].id}"
+}
+
+output "dashboard_urls" {
+  description = "Direct Azure Portal URLs for all split monitoring dashboards"
+  value = {
+    for key, dashboard in azurerm_portal_dashboard.dashboards :
+    key => "https://portal.azure.com/#@${data.azurerm_client_config.current.tenant_id}/dashboard/arm${dashboard.id}"
+  }
 }
 
 output "availability_test_name" {
