@@ -1,10 +1,6 @@
 name: "Terraform - Deploy Healthcare Cloud, Gateway & API (Thu & Fri)"
 
 on:
-  schedule:
-    # Elke donderdag en vrijdag om 07:00 UTC (08:00 CET / 09:00 CEST).
-    # Hierdoor is de volledige stack ruim voor 08:30 klaar voor gebruik.
-    - cron: '0 7 * * 4,5'
   workflow_dispatch:
     inputs:
       run_load_tests:
@@ -12,6 +8,10 @@ on:
         required: false
         default: false
         type: boolean
+
+concurrency:
+  group: azure-terraform-infra
+  cancel-in-progress: true
 
 permissions:
   contents: read

@@ -1,9 +1,6 @@
 name: "Terraform - Destroy Healthcare Cloud (Thu & Fri)"
 
 on:
-  schedule:
-    # Elke donderdag en vrijdag om 17:00 UTC (18:00 CET wintertijd / 19:00 CEST zomertijd).
-    - cron: '0 17 * * 4,5'
   workflow_dispatch: # Hiermee kun je de resources handmatig afbreken met 1 klik in GitHub
     inputs:
       full_destroy:
@@ -11,6 +8,10 @@ on:
         required: false
         default: false
         type: boolean
+
+concurrency:
+  group: azure-terraform-infra
+  cancel-in-progress: true
 
 permissions:
   contents: read
