@@ -8,6 +8,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.UnaryOperator;
 
 @Service
 public class VitalsRampService {
@@ -36,8 +37,10 @@ public class VitalsRampService {
         return target.get();
     }
 
-    public void setTarget(VitalsSnapshot newTarget) {
-        target.set(newTarget);
+    public synchronized VitalsSnapshot updateTarget(UnaryOperator<VitalsSnapshot> change) {
+        VitalsSnapshot next = change.apply(target.get());
+        target.set(next);
+        return next;
     }
 
     @Scheduled(fixedRate = 100)

@@ -1,6 +1,7 @@
 package be.pxl.healthcareapi.services;
 
 import be.pxl.healthcareapi.domein.VitalsSnapshot;
+import be.pxl.healthcareapi.domein.rhythm.BeatTimeline;
 import be.pxl.healthcareapi.domein.waveforms.WaveformSource;
 import be.pxl.healthcareapi.repositories.VitalsRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,6 +26,7 @@ public class WaveformStreamService {
     private final long startNanos;
     private final RoomSimulationService simulations;
     private final Map<String, List<WaveformStream>> roomStreams = new HashMap<>();
+    private final BeatTimeline beats = new BeatTimeline(42L);
 
     @Autowired
     public WaveformStreamService(List<WaveformSource> sources,
@@ -63,7 +65,7 @@ public class WaveformStreamService {
     public void publishTick() {
         VitalsSnapshot vitals = vitalsRepository.current();
         double elapsedSec = (nanoClock.getAsLong() - startNanos) / 1e9;
-        publisher.publish(streams, vitals, elapsedSec, "/topic/waveform/");
+        publisher.publish(streams, vitals, beats, elapsedSec, "/topic/waveform/");
 
         var roomVitals = simulations.streamingSnapshots();
         roomStreams.keySet().retainAll(roomVitals.keySet());
@@ -73,7 +75,7 @@ public class WaveformStreamService {
                 channel.startAt((long) (elapsedSec * stream.source().sampleRate()));
                 return channel;
             }).toList());
-            publisher.publish(channels, snapshot, elapsedSec, "/topic/rooms/" + code + "/waveform/");
+            publisher.publish(channels, snapshot, beats, elapsedSec, "/topic/rooms/" + code + "/waveform/");
         });
     }
 

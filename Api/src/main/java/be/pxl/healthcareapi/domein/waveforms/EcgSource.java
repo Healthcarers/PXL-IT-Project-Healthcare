@@ -1,25 +1,15 @@
 package be.pxl.healthcareapi.domein.waveforms;
 
 import be.pxl.healthcareapi.domein.VitalsSnapshot;
+import be.pxl.healthcareapi.domein.rhythm.Beat;
+import be.pxl.healthcareapi.domein.rhythm.BeatTimeline;
 import org.springframework.stereotype.Component;
 
 @Component
-public class EcgSource implements WaveformSource {
+public class EcgSource implements BeatDrivenSource {
 
-    /** PR interval at 60 bpm, from the P peak to the R peak. */
-    private static final double PR_REF_MS = 160;
-
-    /** R peak to T peak at 60 bpm. */
-    private static final double RT_REF_MS = 180;
-
-    /** Widths of P and T at 60 bpm. The QRS width is fixed because it doesn't change with rate. */
-    private static final double P_SIGMA_REF_MS = 25;
-    private static final double T_SIGMA_REF_MS = 45;
-
-    private static final double MIN_P_SIGMA_MS = 12;
-    private static final double MIN_T_SIGMA_MS = 15;
-
-    private record Wave(double centerMs, double sigmaMs, double amp) {}
+    private static final double PRE_ONSET_MS = 150;   // P wave starts before the onset
+    private static final double POST_ONSET_MS = 900;  // T wave tail ends before this
 
     @Override public String channel() { return "ecg"; }
     @Override public int sampleRate() { return 250; }
@@ -33,45 +23,35 @@ public class EcgSource implements WaveformSource {
     }
 
     @Override
-    public double valueAt(double cycleMs, VitalsSnapshot v) {
+    public double valueAt(double tMs, VitalsSnapshot v, BeatTimeline beats) {
         if (v.heartRate() <= 0) return 0;
-        double period = periodMs(v);
-
-        // k is 1.0 at 60 bpm and shrinks as the period shrinks.
-        double k = Math.sqrt(period / 1000.0);
-
-        // The P wave is centered at cycle position 0. Everything else is placed relative to it.
-        Wave p = new Wave(0,
-                Math.max(MIN_P_SIGMA_MS, P_SIGMA_REF_MS * k),
-                0.15);
-
-        double rCenter = PR_REF_MS * k;
-        Wave q = new Wave(rCenter - 20, 8, -0.15);
-        Wave r = new Wave(rCenter, 10, 1.0);
-        Wave s = new Wave(rCenter + 20, 8, -0.25);
-
-        Wave t = new Wave(
-                rCenter + RT_REF_MS * k,
-                Math.max(MIN_T_SIGMA_MS, T_SIGMA_REF_MS * k),
-                0.3);
 
         double sum = 0;
-        for (Wave w : new Wave[]{p, q, r, s, t}) {
-            sum += gaussian(cycleMs, period, w.centerMs(), w.sigmaMs(), w.amp());
+        for (Beat b : beats.beats()) {
+            double dt = tMs - b.onsetMs();
+            if (dt > -PRE_ONSET_MS && dt < POST_ONSET_MS) {
+                sum += beat(dt, b.rrMs());
+            }
         }
         return sum * v.ampScale();
     }
 
-    private static double gaussian(double t, double period, double center, double sigma, double amp) {
-        double d = circularDistance(t, center, period);
-        return amp * Math.exp(-(d * d) / (2 * sigma * sigma));
+    /** Morphology for one sinus beat. Waves are placed relative to R and scaled by the beat's RR. */
+    private static double beat(double dt, double rrMs) {
+        double k = Math.sqrt(rrMs / 1000.0);
+        double r = 160 * k;
+
+        double p = gaussian(dt, 0, Math.max(12, 25 * k), 0.15);
+        double q = gaussian(dt, r - 20, 8, -0.15);
+        double rPeak = gaussian(dt, r, 10, 1.0);
+        double s = gaussian(dt, r + 20, 8, -0.25);
+        double t = gaussian(dt, r + 180 * k, Math.max(15, 45 * k), 0.3);
+
+        return p + q + rPeak + s + t;
     }
 
-    /** Signed distance from c to t, wrapped into [-period/2, period/2). */
-    private static double circularDistance(double t, double c, double period) {
-        double d = (t - c) % period;
-        if (d < -period / 2) d += period;
-        if (d >= period / 2) d -= period;
-        return d;
+    private static double gaussian(double t, double center, double sigma, double amp) {
+        double d = t - center;
+        return amp * Math.exp(-(d * d) / (2 * sigma * sigma));
     }
 }

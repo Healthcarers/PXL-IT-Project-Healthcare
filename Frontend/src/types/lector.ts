@@ -1,24 +1,5 @@
 import type { VitalsResponse } from "./vitals";
 
-export type EcgRhythm =
-  | "Sinusritme"
-  | "Sinustachycardie"
-  | "Sinusbradycardie"
-  | "Atriumfibrillatie"
-  | "Ventrikeltachycardie"
-  | "Ventrikelfibrillatie"
-  | "Asystolie";
-
-export const ECG_RHYTHMS: readonly EcgRhythm[] = [
-  "Sinusritme",
-  "Sinustachycardie",
-  "Sinusbradycardie",
-  "Atriumfibrillatie",
-  "Ventrikeltachycardie",
-  "Ventrikelfibrillatie",
-  "Asystolie",
-] as const;
-
 export type BloodPressureTarget = "sysIbp" | "diasIbp";
 export type CapnoRespMode = "etco2" | "respRate";
 export type ScenarioPlaybackState = "running" | "paused" | "stopped";
@@ -113,7 +94,6 @@ export interface DefaultParameters extends Pick<
   "heartRate" | "spo2" | "etco2" | "respRate" | "sysIbp" | "diasIbp"
 > {
   temperature: number;
-  rhythm: EcgRhythm;
 }
 
 export const DEFAULT_PARAMETERS: Parameters = {
@@ -125,10 +105,8 @@ export const DEFAULT_PARAMETERS: Parameters = {
   etco2: 38,
   respRate: 16,
   temperature: 36.8,
-  rhythm: "Sinusritme",
 };
 
 export interface Parameters extends VitalsResponse {
   temperature: number;
-  rhythm: EcgRhythm;
 }

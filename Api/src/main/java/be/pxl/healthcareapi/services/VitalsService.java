@@ -1,6 +1,8 @@
 package be.pxl.healthcareapi.services;
 
 import be.pxl.healthcareapi.domein.VitalsSnapshot;
+import be.pxl.healthcareapi.domein.rhythm.HeartRateRange;
+import be.pxl.healthcareapi.domein.rhythm.RhythmType;
 import be.pxl.healthcareapi.dto.VitalsResponse;
 import be.pxl.healthcareapi.dto.VitalsUpdateRequest;
 import be.pxl.healthcareapi.repositories.VitalsRepository;
@@ -13,10 +15,12 @@ import java.util.function.ToDoubleFunction;
 public class VitalsService {
     private final VitalsRepository vitalsRepository;
     private final VitalsRampService ramp;
+    private final RhythmService rhythm;
 
-    public VitalsService(VitalsRepository vitalsRepository, VitalsRampService ramp) {
+    public VitalsService(VitalsRepository vitalsRepository, VitalsRampService ramp, RhythmService rhythm) {
         this.vitalsRepository = vitalsRepository;
         this.ramp = ramp;
+        this.rhythm = rhythm;
     }
 
     public VitalsSnapshot get() {
@@ -24,16 +28,15 @@ public class VitalsService {
     }
 
     public VitalsSnapshot update(VitalsUpdateRequest req) {
-        VitalsSnapshot newTarget = applyValues(req, ramp.target());
-        ramp.setTarget(newTarget);
-        return newTarget;
+        HeartRateRange range = rhythm.current().heartRate();
+        return ramp.updateTarget(base -> applyValues(req, base, range));
     }
 
     static VitalsSnapshot initialSnapshot(VitalsUpdateRequest req) {
-        return applyValues(req, null);
+        return applyValues(req, null, RhythmType.SINUS.heartRate());
     }
 
-    private static VitalsSnapshot applyValues(VitalsUpdateRequest req, VitalsSnapshot current) {
+    private static VitalsSnapshot applyValues(VitalsUpdateRequest req, VitalsSnapshot current, HeartRateRange range) {
         return new VitalsSnapshot(
                 resolveValue("heartRate", req.heartRate(), current, VitalsSnapshot::heartRate, 0, 220),
                 resolveValue("spo2", req.spo2(), current, VitalsSnapshot::spo2, 0, 100),
@@ -62,5 +65,10 @@ public class VitalsService {
             );
         }
         return value;
+    }
+
+    private static double resolveHeartRate(Double value, VitalsSnapshot current, HeartRateRange range) {
+        if (value != null && value == 0) return 0;
+        return resolveValue("heartRate", value, current, VitalsSnapshot::heartRate, range.min(), range.max());
     }
 }
