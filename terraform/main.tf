@@ -857,132 +857,194 @@ resource "azurerm_application_insights_standard_web_test" "api_availability" {
 }
 
 locals {
-  dashboard_charts = [
-    {
-      x               = 0
-      y               = 0
-      title           = "1. Scaling - API Active Replicas (1 -> 5)"
-      resource_id     = azurerm_container_app.api.id
-      namespace       = "Microsoft.App/containerApps"
-      metric_name     = "Replicas"
-      display_name    = "API Replicas (Max)"
-      aggregationType = 3 # Maximum
-    },
-    {
-      x               = 6
-      y               = 0
-      title           = "2. Gateway - Incoming Web Requests (Total)"
-      resource_id     = azurerm_container_app.web.id
-      namespace       = "Microsoft.App/containerApps"
-      metric_name     = "Requests"
-      display_name    = "Web Gateway Requests"
-      aggregationType = 1 # Sum
-    },
-    {
-      x               = 0
-      y               = 4
-      title           = "3. API - Internal Requests Processed (Total)"
-      resource_id     = azurerm_container_app.api.id
-      namespace       = "Microsoft.App/containerApps"
-      metric_name     = "Requests"
-      display_name    = "API Requests"
-      aggregationType = 1 # Sum
-    },
-    {
-      x               = 6
-      y               = 4
-      title           = "4. Performance - API Response Time (Avg ms)"
-      resource_id     = azurerm_application_insights.appinsights.id
-      namespace       = "microsoft.insights/components"
-      metric_name     = "requests/duration"
-      display_name    = "Server Response Time (ms)"
-      aggregationType = 4 # Average
-    },
-    {
-      x               = 0
-      y               = 8
-      title           = "5. Availability - Multi-Region Uptime (%)"
-      resource_id     = azurerm_application_insights.appinsights.id
-      namespace       = "microsoft.insights/components"
-      metric_name     = "availabilityResults/availabilityPercentage"
-      display_name    = "Availability (%)"
-      aggregationType = 4 # Average
-    },
-    {
-      x               = 6
-      y               = 8
-      title           = "6. Reliability - API Failed Requests (Count)"
-      resource_id     = azurerm_application_insights.appinsights.id
-      namespace       = "microsoft.insights/components"
-      metric_name     = "requests/failed"
-      display_name    = "Failed Requests"
-      aggregationType = 7 # Count
-    },
-    {
-      x               = 0
-      y               = 12
-      title           = "7. Stability - API Container Restarts (Count)"
-      resource_id     = azurerm_container_app.api.id
-      namespace       = "Microsoft.App/containerApps"
-      metric_name     = "RestartCount"
-      display_name    = "API Restarts"
-      aggregationType = 1 # Sum
-    },
-    {
-      x               = 6
-      y               = 12
-      title           = "8. Gateway - Active Replicas (Max)"
-      resource_id     = azurerm_container_app.web.id
-      namespace       = "Microsoft.App/containerApps"
-      metric_name     = "Replicas"
-      display_name    = "Gateway Replicas (Max)"
-      aggregationType = 3 # Maximum
-    },
-    {
-      x               = 0
-      y               = 16
-      title           = "9. Compute - API CPU Usage (Avg Nanocores)"
-      resource_id     = azurerm_container_app.api.id
-      namespace       = "Microsoft.App/containerApps"
-      metric_name     = "UsageNanoCores"
-      display_name    = "CPU Usage (Nanocores)"
-      aggregationType = 4 # Average
-    },
-    {
-      x               = 6
-      y               = 16
-      title           = "10. Compute - API Memory Working Set (Avg Bytes)"
-      resource_id     = azurerm_container_app.api.id
-      namespace       = "Microsoft.App/containerApps"
-      metric_name     = "WorkingSetBytes"
-      display_name    = "Memory Working Set (Bytes)"
-      aggregationType = 4 # Average
-    },
-    {
-      x               = 0
-      y               = 20
-      title           = "11. PostgreSQL - CPU Percent (Avg)"
-      resource_id     = azurerm_postgresql_flexible_server.db.id
-      namespace       = "Microsoft.DBforPostgreSQL/flexibleServers"
-      metric_name     = "cpu_percent"
-      display_name    = "DB CPU (%)"
-      aggregationType = 4 # Average
-    },
-    {
-      x               = 6
-      y               = 20
-      title           = "12. PostgreSQL - Active Connections (Max)"
-      resource_id     = azurerm_postgresql_flexible_server.db.id
-      namespace       = "Microsoft.DBforPostgreSQL/flexibleServers"
-      metric_name     = "active_connections"
-      display_name    = "DB Active Connections"
-      aggregationType = 3 # Maximum
+  dashboards = {
+    load_scaling = {
+      name         = "${var.project_name}-load-scaling-dashboard"
+      hidden_title = "PXL Healthcare - 1. Load Testing, Scaling & Load Balancing"
+      metric_tiles = [
+        {
+          x               = 0
+          y               = 0
+          title           = "1. Scaling - API Active Replicas (1 -> 5)"
+          resource_id     = azurerm_container_app.api.id
+          namespace       = "Microsoft.App/containerApps"
+          metric_name     = "Replicas"
+          display_name    = "API Replicas (Max)"
+          aggregationType = 3 # Maximum
+        },
+        {
+          x               = 6
+          y               = 0
+          title           = "2. Scaling - Gateway Active Replicas (1 -> 3)"
+          resource_id     = azurerm_container_app.web.id
+          namespace       = "Microsoft.App/containerApps"
+          metric_name     = "Replicas"
+          display_name    = "Gateway Replicas (Max)"
+          aggregationType = 3 # Maximum
+        },
+        {
+          x               = 0
+          y               = 4
+          title           = "3. Traffic - Gateway Incoming Web Requests (Total)"
+          resource_id     = azurerm_container_app.web.id
+          namespace       = "Microsoft.App/containerApps"
+          metric_name     = "Requests"
+          display_name    = "Web Gateway Requests"
+          aggregationType = 1 # Sum
+        },
+        {
+          x               = 6
+          y               = 4
+          title           = "4. Traffic - API Internal Requests Processed (Total)"
+          resource_id     = azurerm_container_app.api.id
+          namespace       = "Microsoft.App/containerApps"
+          metric_name     = "Requests"
+          display_name    = "API Requests"
+          aggregationType = 1 # Sum
+        },
+        {
+          x               = 0
+          y               = 8
+          title           = "5. Performance - API Response Time (Avg ms)"
+          resource_id     = azurerm_application_insights.appinsights.id
+          namespace       = "microsoft.insights/components"
+          metric_name     = "requests/duration"
+          display_name    = "Server Response Time (ms)"
+          aggregationType = 4 # Average
+        }
+      ]
+      log_tiles = [
+        {
+          x          = 6
+          y          = 8
+          title      = "6. Load Balancing - API Requests per Replica"
+          subtitle   = "Request distribution across active API instances"
+          query      = "AppRequests | summarize Requests = count() by bin(TimeGenerated, 1m), cloud_RoleInstance | render timechart"
+          chart_type = "Line"
+          split_by   = "cloud_RoleInstance"
+        }
+      ]
     }
-  ]
+    availability_security = {
+      name         = "${var.project_name}-availability-security-dashboard"
+      hidden_title = "PXL Healthcare - 2. Availability, Security & Incidents"
+      metric_tiles = [
+        {
+          x               = 0
+          y               = 0
+          title           = "1. Availability - Multi-Region Uptime (%)"
+          resource_id     = azurerm_application_insights.appinsights.id
+          namespace       = "microsoft.insights/components"
+          metric_name     = "availabilityResults/availabilityPercentage"
+          display_name    = "Availability (%)"
+          aggregationType = 4 # Average
+        },
+        {
+          x               = 6
+          y               = 0
+          title           = "2. Reliability - API Failed Requests (Count)"
+          resource_id     = azurerm_application_insights.appinsights.id
+          namespace       = "microsoft.insights/components"
+          metric_name     = "requests/failed"
+          display_name    = "Failed Requests"
+          aggregationType = 7 # Count
+        },
+        {
+          x               = 0
+          y               = 4
+          title           = "3. Stability - API Container Restarts (Count)"
+          resource_id     = azurerm_container_app.api.id
+          namespace       = "Microsoft.App/containerApps"
+          metric_name     = "RestartCount"
+          display_name    = "API Restarts"
+          aggregationType = 1 # Sum
+        }
+      ]
+      log_tiles = [
+        {
+          x          = 6
+          y          = 4
+          title      = "4. Security & Outages - HTTP Status Codes (200 / 429 / 503)"
+          subtitle   = "Rate limiting (429) and DB outages (503) over time"
+          query      = "AppRequests | summarize Requests = count() by bin(TimeGenerated, 1m), StatusCode = tostring(ResultCode) | render columnchart"
+          chart_type = "StackedColumn"
+          split_by   = "StatusCode"
+        }
+      ]
+    }
+    compute_database = {
+      name         = "${var.project_name}-compute-database-dashboard"
+      hidden_title = "PXL Healthcare - 3. Compute & Database Resources"
+      metric_tiles = [
+        {
+          x               = 0
+          y               = 0
+          title           = "1. Compute - API CPU Usage (Avg Nanocores)"
+          resource_id     = azurerm_container_app.api.id
+          namespace       = "Microsoft.App/containerApps"
+          metric_name     = "UsageNanoCores"
+          display_name    = "CPU Usage (Nanocores)"
+          aggregationType = 4 # Average
+        },
+        {
+          x               = 6
+          y               = 0
+          title           = "2. Compute - API Memory Working Set (Avg Bytes)"
+          resource_id     = azurerm_container_app.api.id
+          namespace       = "Microsoft.App/containerApps"
+          metric_name     = "WorkingSetBytes"
+          display_name    = "Memory Working Set (Bytes)"
+          aggregationType = 4 # Average
+        },
+        {
+          x               = 0
+          y               = 4
+          title           = "3. PostgreSQL - CPU Percent (Avg)"
+          resource_id     = azurerm_postgresql_flexible_server.db.id
+          namespace       = "Microsoft.DBforPostgreSQL/flexibleServers"
+          metric_name     = "cpu_percent"
+          display_name    = "DB CPU (%)"
+          aggregationType = 4 # Average
+        },
+        {
+          x               = 6
+          y               = 4
+          title           = "4. PostgreSQL - Active Connections (Max)"
+          resource_id     = azurerm_postgresql_flexible_server.db.id
+          namespace       = "Microsoft.DBforPostgreSQL/flexibleServers"
+          metric_name     = "active_connections"
+          display_name    = "DB Active Connections"
+          aggregationType = 3 # Maximum
+        },
+        {
+          x               = 0
+          y               = 8
+          title           = "5. PostgreSQL - Storage Percent (Avg)"
+          resource_id     = azurerm_postgresql_flexible_server.db.id
+          namespace       = "Microsoft.DBforPostgreSQL/flexibleServers"
+          metric_name     = "storage_percent"
+          display_name    = "DB Storage (%)"
+          aggregationType = 4 # Average
+        },
+        {
+          x               = 6
+          y               = 8
+          title           = "6. PostgreSQL - Memory Percent (Avg)"
+          resource_id     = azurerm_postgresql_flexible_server.db.id
+          namespace       = "Microsoft.DBforPostgreSQL/flexibleServers"
+          metric_name     = "memory_percent"
+          display_name    = "DB Memory (%)"
+          aggregationType = 4 # Average
+        }
+      ]
+      log_tiles = []
+    }
+  }
 }
 
-resource "azurerm_portal_dashboard" "monitoring" {
-  name                = "${var.project_name}-monitoring-dashboard"
+resource "azurerm_portal_dashboard" "dashboards" {
+  for_each            = local.dashboards
+  name                = each.value.name
   resource_group_name = azurerm_resource_group.rg.name
   location            = azurerm_resource_group.rg.location
 
@@ -990,59 +1052,61 @@ resource "azurerm_portal_dashboard" "monitoring" {
     lenses = {
       "0" = {
         order = 0
-        parts = {
-          for idx, tile in local.dashboard_charts : tostring(idx) => {
-            position = {
-              x       = tile.x
-              y       = tile.y
-              colSpan = 6
-              rowSpan = 4
-            }
-            metadata = {
-              inputs = [
-                {
-                  name       = "options"
-                  isOptional = true
-                },
-                {
-                  name       = "sharedTimeRange"
-                  isOptional = true
-                }
-              ]
-              type = "Extension/HubsExtension/PartType/MonitorChartPart"
-              settings = {
-                content = {
-                  options = {
-                    chart = {
-                      title = tile.title
-                      metrics = [
-                        {
-                          resourceMetadata = {
-                            id = tile.resource_id
+        parts = merge(
+          {
+            for idx, tile in each.value.metric_tiles : "m-${idx}" => {
+              position = {
+                x       = tile.x
+                y       = tile.y
+                colSpan = 6
+                rowSpan = 4
+              }
+              metadata = {
+                inputs = [
+                  {
+                    name       = "options"
+                    isOptional = true
+                  },
+                  {
+                    name       = "sharedTimeRange"
+                    isOptional = true
+                  }
+                ]
+                type = "Extension/HubsExtension/PartType/MonitorChartPart"
+                settings = {
+                  content = {
+                    options = {
+                      chart = {
+                        title = tile.title
+                        metrics = [
+                          {
+                            resourceMetadata = {
+                              id = tile.resource_id
+                            }
+                            name            = tile.metric_name
+                            aggregationType = tile.aggregationType
+                            namespace       = tile.namespace
+                            metricVisualization = {
+                              displayName = tile.display_name
+                            }
                           }
-                          name            = tile.metric_name
-                          aggregationType = tile.aggregationType
-                          namespace       = tile.namespace
-                          metricVisualization = {
-                            displayName = tile.display_name
+                        ]
+                        visualization = {
+                          chartType = 2
+                          legendVisualization = {
+                            isVisible    = true
+                            position     = 2
+                            hideSubtitle = false
                           }
-                        }
-                      ]
-                      visualization = {
-                        chartType = 2
-                        legendVisualization = {
-                          isVisible    = true
-                          position     = 2
-                          hideSubtitle = false
-                        }
-                        axisVisualization = {
-                          x = {
-                            isVisible = true
-                            axisType  = 2
-                          }
-                          y = {
-                            isVisible = true
-                            axisType  = 1
+                          axisVisualization = {
+                            x = {
+                              isVisible = true
+                              axisType  = 2
+                            }
+                            y = {
+                              isVisible = true
+                              axisType  = 1
+                            }
                           }
                         }
                       }
@@ -1051,8 +1115,113 @@ resource "azurerm_portal_dashboard" "monitoring" {
                 }
               }
             }
+          },
+          {
+            for idx, tile in each.value.log_tiles : "k-${idx}" => {
+              position = {
+                x       = tile.x
+                y       = tile.y
+                colSpan = 6
+                rowSpan = 4
+              }
+              metadata = {
+                type = "Extension/Microsoft_OperationsManagementSuite_Workspace/PartType/LogsDashboardPart"
+                inputs = [
+                  {
+                    name  = "resourceTypeMode"
+                    value = "workspace"
+                  },
+                  {
+                    name = "ComponentId"
+                    value = {
+                      SubscriptionId = data.azurerm_client_config.current.subscription_id
+                      ResourceGroup  = azurerm_resource_group.rg.name
+                      Name           = azurerm_log_analytics_workspace.logs.name
+                    }
+                  },
+                  {
+                    name = "Scope"
+                    value = {
+                      ResourceIds = [azurerm_log_analytics_workspace.logs.id]
+                    }
+                  },
+                  {
+                    name  = "PartId"
+                    value = "${each.key}-log-${idx}"
+                  },
+                  {
+                    name  = "Version"
+                    value = "2.0"
+                  },
+                  {
+                    name  = "TimeRange"
+                    value = "PT1H"
+                  },
+                  {
+                    name  = "DashboardId"
+                    value = ""
+                  },
+                  {
+                    name = "DraftRequestParameters"
+                    value = {
+                      Query         = tile.query
+                      SpecificChart = tile.chart_type
+                    }
+                  },
+                  {
+                    name  = "Query"
+                    value = tile.query
+                  },
+                  {
+                    name  = "ControlType"
+                    value = "FrameControlChart"
+                  },
+                  {
+                    name  = "SpecificChart"
+                    value = tile.chart_type
+                  },
+                  {
+                    name  = "PartTitle"
+                    value = tile.title
+                  },
+                  {
+                    name  = "PartSubTitle"
+                    value = tile.subtitle
+                  },
+                  {
+                    name = "Dimensions"
+                    value = {
+                      xAxis = {
+                        name = "TimeGenerated"
+                        type = "datetime"
+                      }
+                      yAxis = [
+                        {
+                          name = "Requests"
+                          type = "long"
+                        }
+                      ]
+                      splitBy = [
+                        {
+                          name = tile.split_by
+                          type = "string"
+                        }
+                      ]
+                      aggregation = "Sum"
+                    }
+                  },
+                  {
+                    name = "LegendOptions"
+                    value = {
+                      isEnabled = true
+                      position  = "Bottom"
+                    }
+                  }
+                ]
+              }
+            }
           }
-        }
+        )
       }
     }
     metadata = {
@@ -1071,7 +1240,7 @@ resource "azurerm_portal_dashboard" "monitoring" {
   })
 
   tags = merge(local.common_tags, {
-    "hidden-title" = "PXL Healthcare - Live Scaling, Security & Monitoring"
+    "hidden-title" = each.value.hidden_title
   })
 }
 
