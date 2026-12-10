@@ -41,7 +41,7 @@ jobs:
 
       - name: Upload Backend Test Reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: junit-test-reports
           path: Api/target/surefire-reports/TEST-*.xml
@@ -74,7 +74,7 @@ jobs:
 
       - name: Upload Frontend Test Reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: vitest-test-reports
           path: Frontend/junit.xml
@@ -198,7 +198,7 @@ jobs:
 
       - name: Upload Playwright E2E JUnit Report
         if: always() && steps.check_e2e.outputs.exists == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-test-reports
           path: Frontend/playwright-junit.xml
