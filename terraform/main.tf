@@ -915,13 +915,28 @@ locals {
       ]
       log_tiles = [
         {
-          x          = 6
-          y          = 8
-          title      = "6. Load Balancing - API Requests per Replica"
-          subtitle   = "Request distribution across active API instances"
-          query      = "AppRequests | summarize Requests = count() by bin(TimeGenerated, 1m), cloud_RoleInstance | render timechart"
-          chart_type = "Line"
-          split_by   = "cloud_RoleInstance"
+          x           = 6
+          y           = 8
+          col_span    = 6
+          title       = "6. Load Balancing - API Requests per Replica"
+          subtitle    = "Request distribution across active API instances"
+          query       = "AppRequests | summarize Requests = count() by bin(TimeGenerated, 1m), cloud_RoleInstance | render timechart"
+          chart_type  = "Line"
+          y_axis_name = "Requests"
+          y_axis_type = "long"
+          split_by    = [{ name = "cloud_RoleInstance", type = "string" }]
+        },
+        {
+          x           = 0
+          y           = 12
+          col_span    = 12
+          title       = "7. Latency - API P95 Response Time (ms)"
+          subtitle    = "95th percentile response time across API requests"
+          query       = "AppRequests | summarize P95_ms = percentile(DurationMs, 95) by bin(TimeGenerated, 1m) | render timechart"
+          chart_type  = "Line"
+          y_axis_name = "P95_ms"
+          y_axis_type = "real"
+          split_by    = []
         }
       ]
     }
@@ -962,13 +977,28 @@ locals {
       ]
       log_tiles = [
         {
-          x          = 6
-          y          = 4
-          title      = "4. Security & Outages - HTTP Status Codes (200 / 429 / 503)"
-          subtitle   = "Rate limiting (429) and DB outages (503) over time"
-          query      = "AppRequests | summarize Requests = count() by bin(TimeGenerated, 1m), StatusCode = tostring(ResultCode) | render columnchart"
-          chart_type = "StackedColumn"
-          split_by   = "StatusCode"
+          x           = 6
+          y           = 4
+          col_span    = 6
+          title       = "4. API Status Codes (AppRequests: 200 / 500 / 503)"
+          subtitle    = "Spring Boot API HTTP responses and DB outage 503s"
+          query       = "AppRequests | summarize Requests = count() by bin(TimeGenerated, 1m), StatusCode = tostring(ResultCode) | render columnchart"
+          chart_type  = "StackedColumn"
+          y_axis_name = "Requests"
+          y_axis_type = "long"
+          split_by    = [{ name = "StatusCode", type = "string" }]
+        },
+        {
+          x           = 0
+          y           = 8
+          col_span    = 12
+          title       = "5. Gateway Security - Nginx HTTP Status Codes (incl. 429 Rate Limits)"
+          subtitle    = "Real-time status codes logged by pxl-healthcare-web (captures 429 DDoS blocks before API)"
+          query       = "ContainerAppConsoleLogs_CL | where ContainerAppName_s == 'pxl-healthcare-web' | extend StatusCode = extract('HTTP/[0-9.]+\\\\x22 ([0-9]{3})', 1, Log_s) | where isnotempty(StatusCode) | summarize Requests = count() by bin(TimeGenerated, 1m), StatusCode | render columnchart"
+          chart_type  = "StackedColumn"
+          y_axis_name = "Requests"
+          y_axis_type = "long"
+          split_by    = [{ name = "StatusCode", type = "string" }]
         }
       ]
     }
@@ -1034,6 +1064,26 @@ locals {
           namespace       = "Microsoft.DBforPostgreSQL/flexibleServers"
           metric_name     = "memory_percent"
           display_name    = "DB Memory (%)"
+          aggregationType = 4 # Average
+        },
+        {
+          x               = 0
+          y               = 12
+          title           = "7. Compute - Gateway CPU Usage (Avg Nanocores)"
+          resource_id     = azurerm_container_app.web.id
+          namespace       = "Microsoft.App/containerApps"
+          metric_name     = "UsageNanoCores"
+          display_name    = "Gateway CPU (Nanocores)"
+          aggregationType = 4 # Average
+        },
+        {
+          x               = 6
+          y               = 12
+          title           = "8. Compute - Gateway Memory Working Set (Avg Bytes)"
+          resource_id     = azurerm_container_app.web.id
+          namespace       = "Microsoft.App/containerApps"
+          metric_name     = "WorkingSetBytes"
+          display_name    = "Gateway Memory (Bytes)"
           aggregationType = 4 # Average
         }
       ]
@@ -1121,7 +1171,7 @@ resource "azurerm_portal_dashboard" "dashboards" {
               position = {
                 x       = tile.x
                 y       = tile.y
-                colSpan = 6
+                colSpan = tile.col_span
                 rowSpan = 4
               }
               metadata = {
@@ -1197,16 +1247,11 @@ resource "azurerm_portal_dashboard" "dashboards" {
                       }
                       yAxis = [
                         {
-                          name = "Requests"
-                          type = "long"
+                          name = tile.y_axis_name
+                          type = tile.y_axis_type
                         }
                       ]
-                      splitBy = [
-                        {
-                          name = tile.split_by
-                          type = "string"
-                        }
-                      ]
+                      splitBy     = tile.split_by
                       aggregation = "Sum"
                     }
                   },
