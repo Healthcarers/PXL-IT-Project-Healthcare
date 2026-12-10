@@ -147,7 +147,7 @@ public class RoomSimulationService {
         }
 
         validateRange("heartRate", update.heartRate(), 0, 220);
-        validateRange("spo2", update.spo2(), 10, 100);
+        validateRange("spo2", update.spo2(), 0, 100);
         validateRange("respRate", update.respRate(), 0, 60);
         validateRange("etco2", update.etco2(), 0, 100);
         validateRange("ampScale", update.ampScale(), 0.1, 3);

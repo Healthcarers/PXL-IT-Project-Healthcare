@@ -92,6 +92,19 @@ class Spo2SourceTest {
                 .isEqualTo(src.yMax());
     }
 
+    @Test
+    void peakScalesDownAtLowSpo2() {
+        double peakTime = 0.18 * src.periodMs(v);
+        double normalPeak = src.valueAt(peakTime, v);
+        double midLowPeak = src.valueAt(peakTime, new VitalsSnapshot(60, 50, 15, 38, 1.0, 120, 80, 36.5));
+        double veryLowPeak = src.valueAt(peakTime, new VitalsSnapshot(60, 20, 15, 38, 1.0, 120, 80, 36.5));
+        double zeroPeak = src.valueAt(peakTime, new VitalsSnapshot(60, 0, 15, 38, 1.0, 120, 80, 36.5));
+
+        assertThat(midLowPeak).isLessThan(normalPeak);
+        assertThat(veryLowPeak).isLessThan(midLowPeak);
+        assertThat(zeroPeak).isLessThan(veryLowPeak);
+    }
+
     private double findPeakMs(VitalsSnapshot snap) {
         double bestTime = 0;
         double bestValue = Double.NEGATIVE_INFINITY;
