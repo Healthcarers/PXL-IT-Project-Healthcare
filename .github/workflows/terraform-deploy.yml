@@ -12,6 +12,16 @@ on:
         required: false
         default: false
         type: boolean
+      run_db_outage_test:
+        description: "Run PostgreSQL outage & recovery test (Chapter 10 Storingstest) after deploy"
+        required: false
+        default: false
+        type: boolean
+      db_outage_wait_seconds:
+        description: "Seconds to keep PostgreSQL stopped during outage test (60=fast, 900=wait for 15m alert)"
+        required: false
+        default: "60"
+        type: string
 
 permissions:
   contents: read
@@ -196,6 +206,25 @@ jobs:
         with:
           name: k6-scalability-ddos-results
           path: loadtest/results/
+          if-no-files-found: ignore
+
+      - name: Run Automated PostgreSQL Outage & Recovery Test
+        if: github.event_name == 'workflow_dispatch' && inputs.run_db_outage_test == true
+        working-directory: .
+        env:
+          WEB_URL: ${{ env.WEB_URL }}
+          RG_NAME: ${{ env.RG_NAME }}
+          DB_HOST: ${{ env.DB_HOST }}
+          TEST_PASSWORD: ${{ secrets.SEED_CURSIST_PASSWORD }}
+          OUTAGE_WAIT_SECONDS: ${{ inputs.db_outage_wait_seconds }}
+        run: bash scripts/db-outage-test.sh
+
+      - name: Upload Database Outage Test Results
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.run_db_outage_test == true
+        uses: actions/upload-artifact@v4
+        with:
+          name: db-outage-test-results
+          path: outage-test/results/
           if-no-files-found: ignore
 
       - name: Publish Deployment Summary
