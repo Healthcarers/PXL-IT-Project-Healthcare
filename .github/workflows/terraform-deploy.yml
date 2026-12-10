@@ -11,7 +11,7 @@ on:
 
 concurrency:
   group: azure-terraform-infra
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
