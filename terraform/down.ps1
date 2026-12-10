@@ -39,7 +39,7 @@ terraform {
 
 Write-Host "`nPausing billable PXL Healthcare Azure resources (Web Gateway, API, Database, ACR) while preserving the `$0.00/hr fixed PWA domain shell..." -ForegroundColor Red
 terraform destroy -auto-approve `
-    -target="azurerm_portal_dashboard.monitoring" `
+    -target="azurerm_portal_dashboard.dashboards" `
     -target="azurerm_monitor_metric_alert.availability_failed" `
     -target="azurerm_monitor_metric_alert.alerts" `
     -target="azurerm_application_insights_standard_web_test.api_availability" `
