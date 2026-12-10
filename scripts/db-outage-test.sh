@@ -103,13 +103,18 @@ BASELINE_CHANNELS_CODE="$LAST_HTTP_CODE"
 BASELINE_CHANNELS_TIME="$LAST_TIME_TOTAL"
 echo "  GET /api/channels    -> HTTP ${BASELINE_CHANNELS_CODE} (${BASELINE_CHANNELS_TIME}s)"
 
+http_probe GET "${WEB_URL}/api/health"
+BASELINE_HEALTH_CODE="$LAST_HTTP_CODE"
+BASELINE_HEALTH_TIME="$LAST_TIME_TOTAL"
+echo "  GET /api/health      -> HTTP ${BASELINE_HEALTH_CODE} (${BASELINE_HEALTH_TIME}s)"
+
 http_probe POST "${WEB_URL}/api/auth/login" "$LOGIN_PAYLOAD"
 BASELINE_LOGIN_CODE="$LAST_HTTP_CODE"
 BASELINE_LOGIN_TIME="$LAST_TIME_TOTAL"
 echo "  POST /api/auth/login -> HTTP ${BASELINE_LOGIN_CODE} (${BASELINE_LOGIN_TIME}s)"
 
-if [ "$BASELINE_CHANNELS_CODE" != "200" ] || [ "$BASELINE_LOGIN_CODE" != "200" ]; then
-  echo "ERROR: Baseline failed (channels=${BASELINE_CHANNELS_CODE}, login=${BASELINE_LOGIN_CODE}). Aborting." >&2
+if [ "$BASELINE_CHANNELS_CODE" != "200" ] || [ "$BASELINE_HEALTH_CODE" != "200" ] || [ "$BASELINE_LOGIN_CODE" != "200" ]; then
+  echo "ERROR: Baseline failed (channels=${BASELINE_CHANNELS_CODE}, health=${BASELINE_HEALTH_CODE}, login=${BASELINE_LOGIN_CODE}). Aborting." >&2
   exit 1
 fi
 
@@ -146,6 +151,12 @@ OUTAGE_LOGIN_TIME_IMMEDIATE="$LAST_TIME_TOTAL"
 OUTAGE_LOGIN_BODY_IMMEDIATE="$LAST_BODY"
 echo "  [Immediate] POST /api/auth/login -> HTTP ${OUTAGE_LOGIN_CODE_IMMEDIATE} (${OUTAGE_LOGIN_TIME_IMMEDIATE}s)"
 
+http_probe GET "${WEB_URL}/api/health"
+OUTAGE_HEALTH_CODE_IMMEDIATE="$LAST_HTTP_CODE"
+OUTAGE_HEALTH_TIME_IMMEDIATE="$LAST_TIME_TOTAL"
+OUTAGE_HEALTH_BODY_IMMEDIATE="$LAST_BODY"
+echo "  [Immediate] GET /api/health      -> HTTP ${OUTAGE_HEALTH_CODE_IMMEDIATE} (${OUTAGE_HEALTH_TIME_IMMEDIATE}s)"
+
 http_probe GET "${WEB_URL}/api/channels"
 OUTAGE_CHANNELS_CODE_IMMEDIATE="$LAST_HTTP_CODE"
 OUTAGE_CHANNELS_TIME_IMMEDIATE="$LAST_TIME_TOTAL"
@@ -168,6 +179,12 @@ OUTAGE_LOGIN_CODE_END="$LAST_HTTP_CODE"
 OUTAGE_LOGIN_TIME_END="$LAST_TIME_TOTAL"
 OUTAGE_LOGIN_BODY_END="$LAST_BODY"
 echo "  [End wait]  POST /api/auth/login -> HTTP ${OUTAGE_LOGIN_CODE_END} (${OUTAGE_LOGIN_TIME_END}s)"
+
+http_probe GET "${WEB_URL}/api/health"
+OUTAGE_HEALTH_CODE_END="$LAST_HTTP_CODE"
+OUTAGE_HEALTH_TIME_END="$LAST_TIME_TOTAL"
+OUTAGE_HEALTH_BODY_END="$LAST_BODY"
+echo "  [End wait]  GET /api/health      -> HTTP ${OUTAGE_HEALTH_CODE_END} (${OUTAGE_HEALTH_TIME_END}s)"
 
 http_probe GET "${WEB_URL}/api/channels"
 OUTAGE_CHANNELS_CODE_END="$LAST_HTTP_CODE"
@@ -195,20 +212,24 @@ DB_STOPPED=0
 T_DB_READY_EPOCH="$(date -u +%s)"
 T_DB_READY_ISO="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
 DB_START_SECONDS="$((T_DB_READY_EPOCH - T1_EPOCH))"
-echo "  DB started in ${DB_START_SECONDS}s (${T_DB_READY_ISO}). Polling POST /api/auth/login..."
+echo "  DB started in ${DB_START_SECONDS}s (${T_DB_READY_ISO}). Polling POST /api/auth/login and GET /api/health..."
 
 RECOVERED=0
 T2_EPOCH=0
 T2_ISO="N/A"
 POST_RECOVERY_LOGIN_CODE="000"
+POST_RECOVERY_HEALTH_CODE="000"
 
 while true; do
   NOW_EPOCH="$(date -u +%s)"
   ELAPSED_RECOVERY="$((NOW_EPOCH - T1_EPOCH))"
 
+  http_probe GET "${WEB_URL}/api/health"
+  POST_RECOVERY_HEALTH_CODE="$LAST_HTTP_CODE"
+
   http_probe POST "${WEB_URL}/api/auth/login" "$LOGIN_PAYLOAD"
   POST_RECOVERY_LOGIN_CODE="$LAST_HTTP_CODE"
-  if [ "$POST_RECOVERY_LOGIN_CODE" = "200" ]; then
+  if [ "$POST_RECOVERY_LOGIN_CODE" = "200" ] && [ "$POST_RECOVERY_HEALTH_CODE" = "200" ]; then
     T2_EPOCH="$NOW_EPOCH"
     T2_ISO="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
     RECOVERED=1
@@ -216,11 +237,11 @@ while true; do
   fi
 
   if [ "$ELAPSED_RECOVERY" -ge "$RECOVERY_TIMEOUT_SECONDS" ]; then
-    echo "  ERROR: Timed out after ${RECOVERY_TIMEOUT_SECONDS}s waiting for login recovery (last HTTP ${POST_RECOVERY_LOGIN_CODE})."
+    echo "  ERROR: Timed out after ${RECOVERY_TIMEOUT_SECONDS}s waiting for recovery (login=${POST_RECOVERY_LOGIN_CODE}, health=${POST_RECOVERY_HEALTH_CODE})."
     break
   fi
 
-  echo "  [${ELAPSED_RECOVERY}s] POST /api/auth/login -> HTTP ${POST_RECOVERY_LOGIN_CODE}, retrying in 5s..."
+  echo "  [${ELAPSED_RECOVERY}s] login -> HTTP ${POST_RECOVERY_LOGIN_CODE}, health -> HTTP ${POST_RECOVERY_HEALTH_CODE}, retrying in 5s..."
   sleep 5
 done
 
@@ -251,14 +272,20 @@ jq -n \
   --argjson api_reconnect_seconds "$API_RECONNECT_SECONDS" \
   --argjson total_recovery_seconds "$TOTAL_RECOVERY_SECONDS" \
   --arg baseline_channels_code "$BASELINE_CHANNELS_CODE" \
+  --arg baseline_health_code "$BASELINE_HEALTH_CODE" \
   --arg baseline_login_code "$BASELINE_LOGIN_CODE" \
   --arg outage_login_code_immediate "$OUTAGE_LOGIN_CODE_IMMEDIATE" \
   --arg outage_login_body_immediate "$OUTAGE_LOGIN_BODY_IMMEDIATE" \
+  --arg outage_health_code_immediate "$OUTAGE_HEALTH_CODE_IMMEDIATE" \
+  --arg outage_health_body_immediate "$OUTAGE_HEALTH_BODY_IMMEDIATE" \
   --arg outage_channels_code_immediate "$OUTAGE_CHANNELS_CODE_IMMEDIATE" \
   --arg outage_login_code_end "$OUTAGE_LOGIN_CODE_END" \
   --arg outage_login_body_end "$OUTAGE_LOGIN_BODY_END" \
+  --arg outage_health_code_end "$OUTAGE_HEALTH_CODE_END" \
+  --arg outage_health_body_end "$OUTAGE_HEALTH_BODY_END" \
   --arg outage_channels_code_end "$OUTAGE_CHANNELS_CODE_END" \
   --arg post_recovery_login_code "$POST_RECOVERY_LOGIN_CODE" \
+  --arg post_recovery_health_code "$POST_RECOVERY_HEALTH_CODE" \
   --arg baseline_api_status "$BASELINE_API_STATUS" \
   --arg outage_api_status "$OUTAGE_API_STATUS" \
   --arg recovery_api_status "$RECOVERY_API_STATUS" \
@@ -283,14 +310,20 @@ jq -n \
     },
     http_checks: {
       baseline_channels: $baseline_channels_code,
+      baseline_health: $baseline_health_code,
       baseline_login: $baseline_login_code,
       outage_login_immediate: $outage_login_code_immediate,
       outage_login_immediate_body: $outage_login_body_immediate,
+      outage_health_immediate: $outage_health_code_immediate,
+      outage_health_immediate_body: $outage_health_body_immediate,
       outage_channels_immediate: $outage_channels_code_immediate,
       outage_login_end_of_wait: $outage_login_code_end,
       outage_login_end_of_wait_body: $outage_login_body_end,
+      outage_health_end_of_wait: $outage_health_code_end,
+      outage_health_end_of_wait_body: $outage_health_body_end,
       outage_channels_end_of_wait: $outage_channels_code_end,
-      post_recovery_login: $post_recovery_login_code
+      post_recovery_login: $post_recovery_login_code,
+      post_recovery_health: $post_recovery_health_code
     },
     container_app_api: {
       baseline_status: $baseline_api_status,
@@ -301,10 +334,10 @@ jq -n \
     activity_events: $activity_events
   }' > "$REPORT_JSON"
 
-if [ "$OUTAGE_CHANNELS_CODE_END" = "200" ]; then
-  CHANNELS_FINDING="\`GET /api/channels\` bleef **HTTP 200** teruggeven omdat dit endpoint alleen in-memory waveform-streams leest (geen DB-query). De huidige \`availability-down\` web test op \`/api/channels\` detecteert een pure DB-storing dus niet zonder DB-aware health check (bv. \`/actuator/health\`)."
+if [ "$OUTAGE_HEALTH_CODE_END" != "200" ]; then
+  HEALTH_FINDING="\`GET /api/health\` gaf **HTTP ${OUTAGE_HEALTH_CODE_END}** tijdens de DB-storing (gedetecteerd door de \`availability-down\` web test), terwijl \`GET /api/channels\` (in-memory) HTTP \`${OUTAGE_CHANNELS_CODE_END}\` bleef geven."
 else
-  CHANNELS_FINDING="\`GET /api/channels\` gaf tijdens de storing **HTTP ${OUTAGE_CHANNELS_CODE_END}** terug."
+  HEALTH_FINDING="Let op: \`GET /api/health\` gaf nog HTTP 200 tijdens de storing (\`GET /api/channels\` gaf HTTP ${OUTAGE_CHANNELS_CODE_END})."
 fi
 
 cat <<EOF > "$REPORT_MD"
@@ -314,17 +347,18 @@ cat <<EOF > "$REPORT_MD"
 | :--- | :--- |
 | **Database Server** | \`${DB_SERVER}\` (\`${RG_NAME}\`) |
 | **T0 (DB stop gestart)** | \`${T0_ISO}\` (gestopt in ${DB_STOP_SECONDS}s) |
-| **Baseline** | \`GET /api/channels\` → HTTP \`${BASELINE_CHANNELS_CODE}\`, \`POST /api/auth/login\` → HTTP \`${BASELINE_LOGIN_CODE}\` |
-| **Impact (direct na stop)** | \`POST /api/auth/login\` → HTTP \`${OUTAGE_LOGIN_CODE_IMMEDIATE}\` (${OUTAGE_LOGIN_TIME_IMMEDIATE}s) · \`GET /api/channels\` → HTTP \`${OUTAGE_CHANNELS_CODE_IMMEDIATE}\` |
-| **Impact (na ${OUTAGE_WAIT_SECONDS}s wachten)** | \`POST /api/auth/login\` → HTTP \`${OUTAGE_LOGIN_CODE_END}\` (${OUTAGE_LOGIN_TIME_END}s) · \`GET /api/channels\` → HTTP \`${OUTAGE_CHANNELS_CODE_END}\` |
+| **Baseline** | \`GET /api/health\` → HTTP \`${BASELINE_HEALTH_CODE}\`, \`GET /api/channels\` → HTTP \`${BASELINE_CHANNELS_CODE}\`, \`POST /api/auth/login\` → HTTP \`${BASELINE_LOGIN_CODE}\` |
+| **Impact (direct na stop)** | \`POST /api/auth/login\` → HTTP \`${OUTAGE_LOGIN_CODE_IMMEDIATE}\` (${OUTAGE_LOGIN_TIME_IMMEDIATE}s) · \`GET /api/health\` → HTTP \`${OUTAGE_HEALTH_CODE_IMMEDIATE}\` (${OUTAGE_HEALTH_TIME_IMMEDIATE}s) · \`GET /api/channels\` → HTTP \`${OUTAGE_CHANNELS_CODE_IMMEDIATE}\` |
+| **Impact (na ${OUTAGE_WAIT_SECONDS}s wachten)** | \`POST /api/auth/login\` → HTTP \`${OUTAGE_LOGIN_CODE_END}\` (${OUTAGE_LOGIN_TIME_END}s) · \`GET /api/health\` → HTTP \`${OUTAGE_HEALTH_CODE_END}\` (${OUTAGE_HEALTH_TIME_END}s) · \`GET /api/channels\` → HTTP \`${OUTAGE_CHANNELS_CODE_END}\` |
 | **API Status tijdens storing** | \`${OUTAGE_API_STATUS}\` (baseline: \`${BASELINE_API_STATUS}\`, herstel: \`${RECOVERY_API_STATUS}\`) |
 | **T1 (DB start gestart)** | \`${T1_ISO}\` (DB \`Ready\` in ${DB_START_SECONDS}s) |
-| **T2 (Login terug HTTP 200)** | \`${T2_ISO}\` (HTTP \`${POST_RECOVERY_LOGIN_CODE}\`) |
+| **T2 (Hersteld: HTTP 200)** | \`${T2_ISO}\` (login \`${POST_RECOVERY_LOGIN_CODE}\`, health \`${POST_RECOVERY_HEALTH_CODE}\`) |
 | **API-herstel na DB Ready** | ${API_RECONNECT_SECONDS}s |
 | **Totale Hersteltijd (T2 - T1)** | **${TOTAL_RECOVERY_SECONDS}s** |
 
 **Detectie & Observatie:**
-- ${CHANNELS_FINDING}
+- ${HEALTH_FINDING}
+- Outage health response (direct): \`${OUTAGE_HEALTH_BODY_IMMEDIATE}\`
 - Outage login response (direct): \`${OUTAGE_LOGIN_BODY_IMMEDIATE}\`
 EOF
 
@@ -338,13 +372,13 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   } >> "$GITHUB_STEP_SUMMARY"
 fi
 
-# Pass criteria: baseline login 200, outage login failed (not 200), recovery login 200
-if [ "$BASELINE_LOGIN_CODE" = "200" ] && [ "$OUTAGE_LOGIN_CODE_IMMEDIATE" != "200" ] && [ "$RECOVERED" = "1" ]; then
+# Pass criteria: baseline 200, outage login & health both failed (not 200), recovery both 200
+if [ "$BASELINE_LOGIN_CODE" = "200" ] && [ "$BASELINE_HEALTH_CODE" = "200" ] && [ "$OUTAGE_LOGIN_CODE_IMMEDIATE" != "200" ] && [ "$OUTAGE_HEALTH_CODE_IMMEDIATE" != "200" ] && [ "$RECOVERED" = "1" ]; then
   echo ""
-  echo "PASS: Database outage impact and automatic recovery verified (${TOTAL_RECOVERY_SECONDS}s)."
+  echo "PASS: Database outage detected via /api/health and login failed; automatic recovery verified (${TOTAL_RECOVERY_SECONDS}s)."
   exit 0
 fi
 
 echo ""
-echo "FAIL: Outage test expectations not met (baseline=${BASELINE_LOGIN_CODE}, outage=${OUTAGE_LOGIN_CODE_IMMEDIATE}, recovered=${RECOVERED})." >&2
+echo "FAIL: Outage test expectations not met (baseline_login=${BASELINE_LOGIN_CODE}, baseline_health=${BASELINE_HEALTH_CODE}, outage_login=${OUTAGE_LOGIN_CODE_IMMEDIATE}, outage_health=${OUTAGE_HEALTH_CODE_IMMEDIATE}, recovered=${RECOVERED})." >&2
 exit 1
