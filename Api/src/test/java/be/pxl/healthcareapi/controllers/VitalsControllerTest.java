@@ -1,7 +1,8 @@
 package be.pxl.healthcareapi.controllers;
 
-import be.pxl.healthcareapi.domein.VitalsSnapshot;
-import be.pxl.healthcareapi.services.VitalsService;
+import be.pxl.healthcareapi.vitals.controller.VitalsController;
+import be.pxl.healthcareapi.vitals.domein.VitalsSnapshot;
+import be.pxl.healthcareapi.vitals.services.VitalsService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;

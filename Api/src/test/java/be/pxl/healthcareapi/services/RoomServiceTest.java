@@ -1,14 +1,16 @@
 
 package be.pxl.healthcareapi.services;
 
-import be.pxl.healthcareapi.domein.Room;
-import be.pxl.healthcareapi.domein.RoomParticipant;
-import be.pxl.healthcareapi.domein.RoomStatus;
-import be.pxl.healthcareapi.dto.RoomResponse;
+import be.pxl.healthcareapi.room.domein.Room;
+import be.pxl.healthcareapi.room.domein.RoomParticipant;
+import be.pxl.healthcareapi.room.domein.RoomStatus;
+import be.pxl.healthcareapi.room.dto.RoomResponse;
 import be.pxl.healthcareapi.exception.NotFoundException;
-import be.pxl.healthcareapi.repositories.PersonRepository;
-import be.pxl.healthcareapi.repositories.RoomParticipantRepository;
-import be.pxl.healthcareapi.repositories.RoomRepository;
+import be.pxl.healthcareapi.authentication.repository.PersonRepository;
+import be.pxl.healthcareapi.room.repository.RoomParticipantRepository;
+import be.pxl.healthcareapi.room.repository.RoomRepository;
+import be.pxl.healthcareapi.room.services.RoomService;
+import be.pxl.healthcareapi.room.services.RoomSimulationOperations;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -42,7 +44,7 @@ class RoomServiceTest {
     private RoomService roomService;
 
     @Mock
-    private RoomSimulationService simulations;
+    private RoomSimulationOperations simulations;
 
     @Test
     void createRoomSavesRoomWithCorrectDetails() {

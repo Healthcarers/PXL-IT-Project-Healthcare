@@ -1,5 +1,6 @@
 package be.pxl.healthcareapi.services.authentication;
 
+import be.pxl.healthcareapi.authentication.services.AuthCookieService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.ResponseCookie;

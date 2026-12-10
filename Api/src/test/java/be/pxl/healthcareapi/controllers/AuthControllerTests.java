@@ -1,13 +1,14 @@
 package be.pxl.healthcareapi.controllers;
 
-import be.pxl.healthcareapi.dto.AuthResponse;
-import be.pxl.healthcareapi.dto.LoginRequest;
-import be.pxl.healthcareapi.dto.RegisterRequest;
-import be.pxl.healthcareapi.config.SecurityConfig;
-import be.pxl.healthcareapi.domein.TokenPair;
-import be.pxl.healthcareapi.domein.enums.Role;
-import be.pxl.healthcareapi.services.authentication.AuthCookieService;
-import be.pxl.healthcareapi.services.authentication.AuthService;
+import be.pxl.healthcareapi.authentication.controller.AuthController;
+import be.pxl.healthcareapi.authentication.dto.AuthResponse;
+import be.pxl.healthcareapi.authentication.dto.LoginRequest;
+import be.pxl.healthcareapi.authentication.dto.RegisterRequest;
+import be.pxl.healthcareapi.authentication.config.SecurityConfig;
+import be.pxl.healthcareapi.authentication.domein.TokenPair;
+import be.pxl.healthcareapi.authentication.domein.Role;
+import be.pxl.healthcareapi.authentication.services.AuthCookieService;
+import be.pxl.healthcareapi.authentication.services.AuthService;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

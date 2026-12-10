@@ -1,8 +1,9 @@
 package be.pxl.healthcareapi.services.authentication;
 
-import be.pxl.healthcareapi.domein.Person;
-import be.pxl.healthcareapi.domein.tokens.RefreshToken;
-import be.pxl.healthcareapi.repositories.RefreshTokenRepository;
+import be.pxl.healthcareapi.authentication.domein.Person;
+import be.pxl.healthcareapi.authentication.domein.RefreshToken;
+import be.pxl.healthcareapi.authentication.repository.RefreshTokenRepository;
+import be.pxl.healthcareapi.authentication.services.RefreshTokenService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

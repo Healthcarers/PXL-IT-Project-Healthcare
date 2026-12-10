@@ -1,7 +1,7 @@
 package be.pxl.healthcareapi.domain.waveforms;
 
-import be.pxl.healthcareapi.domein.waveforms.EcgSource;
-import be.pxl.healthcareapi.domein.VitalsSnapshot;
+import be.pxl.healthcareapi.vitals.domein.waveforms.EcgSource;
+import be.pxl.healthcareapi.vitals.domein.VitalsSnapshot;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;

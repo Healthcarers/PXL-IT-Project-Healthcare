@@ -1,14 +1,15 @@
 package be.pxl.healthcareapi.controllers;
 
-import be.pxl.healthcareapi.config.SecurityConfig;
-import be.pxl.healthcareapi.domein.Person;
-import be.pxl.healthcareapi.domein.enums.Role;
-import be.pxl.healthcareapi.dto.PersonIdRequest;
-import be.pxl.healthcareapi.repositories.AccessTokenRepository;
-import be.pxl.healthcareapi.repositories.PersonRepository;
-import be.pxl.healthcareapi.repositories.RefreshTokenRepository;
-import be.pxl.healthcareapi.services.admin.AdminService;
-import be.pxl.healthcareapi.services.person.PersonService;
+import be.pxl.healthcareapi.admin.controller.AdminController;
+import be.pxl.healthcareapi.authentication.config.SecurityConfig;
+import be.pxl.healthcareapi.authentication.domein.Person;
+import be.pxl.healthcareapi.authentication.domein.Role;
+import be.pxl.healthcareapi.authentication.dto.PersonIdRequest;
+import be.pxl.healthcareapi.authentication.repository.AccessTokenRepository;
+import be.pxl.healthcareapi.authentication.repository.PersonRepository;
+import be.pxl.healthcareapi.authentication.repository.RefreshTokenRepository;
+import be.pxl.healthcareapi.admin.services.AdminService;
+import be.pxl.healthcareapi.authentication.services.PersonLookup;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -54,7 +55,7 @@ class AdminControllerTests {
     private AccessTokenRepository accessTokenRepo;
 
     @MockitoBean
-    private PersonService personService;
+    private PersonLookup personService;
 
     @MockitoBean
     private JwtDecoder jwtDecoder;

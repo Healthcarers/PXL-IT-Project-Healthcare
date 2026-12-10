@@ -1,10 +1,10 @@
 package be.pxl.healthcareapi.services;
 
-import be.pxl.healthcareapi.domein.Person;
-import be.pxl.healthcareapi.dto.PersonIdRequest;
+import be.pxl.healthcareapi.authentication.domein.Person;
+import be.pxl.healthcareapi.authentication.dto.PersonIdRequest;
 import be.pxl.healthcareapi.exception.NotFoundException;
-import be.pxl.healthcareapi.repositories.PersonRepository;
-import be.pxl.healthcareapi.services.person.PersonService;
+import be.pxl.healthcareapi.authentication.repository.PersonRepository;
+import be.pxl.healthcareapi.authentication.services.PersonService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;

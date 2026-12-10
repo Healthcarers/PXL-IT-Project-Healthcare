@@ -1,8 +1,9 @@
 package be.pxl.healthcareapi.services.authentication;
 
-import be.pxl.healthcareapi.domein.enums.Role;
-import be.pxl.healthcareapi.repositories.AccessTokenRepository;
-import be.pxl.healthcareapi.services.person.PersonService;
+import be.pxl.healthcareapi.authentication.services.JwtService;
+import be.pxl.healthcareapi.authentication.domein.Role;
+import be.pxl.healthcareapi.authentication.repository.AccessTokenRepository;
+import be.pxl.healthcareapi.authentication.services.PersonLookup;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -30,7 +31,7 @@ class JwtServiceTests {
     private AccessTokenRepository accessTokenRepository;
 
     @Mock
-    private PersonService personService;
+    private PersonLookup personService;
 
     private JwtService jwtService;
 

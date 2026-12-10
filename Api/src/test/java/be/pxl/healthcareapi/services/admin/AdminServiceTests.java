@@ -1,15 +1,16 @@
 package be.pxl.healthcareapi.services.admin;
 
-import be.pxl.healthcareapi.domein.Person;
-import be.pxl.healthcareapi.domein.enums.Role;
-import be.pxl.healthcareapi.dto.AdminAccountResponse;
-import be.pxl.healthcareapi.dto.AdminStatsResponse;
-import be.pxl.healthcareapi.dto.PersonIdRequest;
+import be.pxl.healthcareapi.admin.services.AdminService;
+import be.pxl.healthcareapi.authentication.domein.Person;
+import be.pxl.healthcareapi.authentication.domein.Role;
+import be.pxl.healthcareapi.admin.dto.AdminAccountResponse;
+import be.pxl.healthcareapi.admin.dto.AdminStatsResponse;
+import be.pxl.healthcareapi.authentication.dto.PersonIdRequest;
 import be.pxl.healthcareapi.exception.BadRequestException;
-import be.pxl.healthcareapi.repositories.AccessTokenRepository;
-import be.pxl.healthcareapi.repositories.PersonRepository;
-import be.pxl.healthcareapi.repositories.RefreshTokenRepository;
-import be.pxl.healthcareapi.services.person.PersonService;
+import be.pxl.healthcareapi.authentication.repository.AccessTokenRepository;
+import be.pxl.healthcareapi.authentication.repository.PersonRepository;
+import be.pxl.healthcareapi.authentication.repository.RefreshTokenRepository;
+import be.pxl.healthcareapi.authentication.services.PersonLookup;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -44,7 +45,7 @@ class AdminServiceTests {
     private AccessTokenRepository accessTokenRepo;
 
     @Mock
-    private PersonService personService;
+    private PersonLookup personService;
 
     @InjectMocks
     private AdminService adminService;

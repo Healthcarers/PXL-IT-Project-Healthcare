@@ -1,9 +1,10 @@
 package be.pxl.healthcareapi.services;
 
-import be.pxl.healthcareapi.domein.VitalsSnapshot;
-import be.pxl.healthcareapi.dto.VitalsResponse;
-import be.pxl.healthcareapi.dto.VitalsUpdateRequest;
-import be.pxl.healthcareapi.repositories.VitalsRepository;
+import be.pxl.healthcareapi.vitals.domein.VitalsSnapshot;
+import be.pxl.healthcareapi.vitals.dto.VitalsResponse;
+import be.pxl.healthcareapi.vitals.dto.VitalsUpdateRequest;
+import be.pxl.healthcareapi.vitals.repository.VitalsRepository;
+import be.pxl.healthcareapi.vitals.services.VitalsService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;

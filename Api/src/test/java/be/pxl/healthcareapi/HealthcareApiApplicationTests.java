@@ -1,17 +1,16 @@
 package be.pxl.healthcareapi;
 
-import be.pxl.healthcareapi.domein.Person;
-import be.pxl.healthcareapi.domein.ScenarioStatus;
-import be.pxl.healthcareapi.domein.enums.Role;
-import be.pxl.healthcareapi.dto.ScenarioDto;
-import be.pxl.healthcareapi.dto.VitalsUpdateRequest;
-import be.pxl.healthcareapi.dto.VitalsResponse;
-import be.pxl.healthcareapi.domein.VitalsSnapshot;
-import be.pxl.healthcareapi.services.RoomSimulationService;
-import be.pxl.healthcareapi.repositories.PersonRepository;
-import be.pxl.healthcareapi.services.RoomService;
-import be.pxl.healthcareapi.services.ScenarioService;
-import be.pxl.healthcareapi.services.authentication.JwtService;
+import be.pxl.healthcareapi.authentication.domein.Person;
+import be.pxl.healthcareapi.scenario.domein.ScenarioStatus;
+import be.pxl.healthcareapi.authentication.domein.Role;
+import be.pxl.healthcareapi.scenario.dto.ScenarioDto;
+import be.pxl.healthcareapi.vitals.dto.VitalsUpdateRequest;
+import be.pxl.healthcareapi.room.services.RoomSimulationOperations;
+import be.pxl.healthcareapi.room.services.RoomSimulationService;
+import be.pxl.healthcareapi.authentication.repository.PersonRepository;
+import be.pxl.healthcareapi.room.services.RoomService;
+import be.pxl.healthcareapi.scenario.services.ScenarioService;
+import be.pxl.healthcareapi.authentication.services.JwtService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -81,7 +80,10 @@ class HealthcareApiApplicationTests {
     private ObjectMapper objectMapper;
 
     @Autowired
-    private RoomSimulationService simulations;
+    private RoomSimulationOperations simulations;
+
+    @Autowired
+    private RoomSimulationService simulationService;
 
     @Test
     void contextLoads() {
@@ -176,7 +178,7 @@ class HealthcareApiApplicationTests {
             roomService.closeRoom(room.getCode());
             roomService.closeRoom(other.getCode());
         }
-        assertFalse(simulations.snapshots().containsKey(room.getCode()));
+        assertFalse(simulationService.snapshots().containsKey(room.getCode()));
     }
 
     @Test

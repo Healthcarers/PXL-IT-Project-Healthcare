@@ -1,8 +1,9 @@
 package be.pxl.healthcareapi.services.authentication;
 
-import be.pxl.healthcareapi.domein.tokens.AccessToken;
+import be.pxl.healthcareapi.authentication.domein.AccessToken;
+import be.pxl.healthcareapi.authentication.services.AccessTokenService;
 import be.pxl.healthcareapi.exception.NotFoundException;
-import be.pxl.healthcareapi.repositories.AccessTokenRepository;
+import be.pxl.healthcareapi.authentication.repository.AccessTokenRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;

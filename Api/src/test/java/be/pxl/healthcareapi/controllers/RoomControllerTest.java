@@ -1,13 +1,14 @@
 
 package be.pxl.healthcareapi.controllers;
 
-import be.pxl.healthcareapi.domein.Room;
-import be.pxl.healthcareapi.domein.RoomParticipant;
-import be.pxl.healthcareapi.domein.RoomStatus;
-import be.pxl.healthcareapi.dto.RoomParticipantResponse;
-import be.pxl.healthcareapi.dto.RoomResponse;
+import be.pxl.healthcareapi.room.controller.RoomController;
+import be.pxl.healthcareapi.room.domein.Room;
+import be.pxl.healthcareapi.room.domein.RoomParticipant;
+import be.pxl.healthcareapi.room.domein.RoomStatus;
+import be.pxl.healthcareapi.room.dto.RoomParticipantResponse;
+import be.pxl.healthcareapi.room.dto.RoomResponse;
 import be.pxl.healthcareapi.exception.NotFoundException;
-import be.pxl.healthcareapi.services.RoomService;
+import be.pxl.healthcareapi.room.services.RoomService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;

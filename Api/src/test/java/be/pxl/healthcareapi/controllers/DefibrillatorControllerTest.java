@@ -1,9 +1,10 @@
 package be.pxl.healthcareapi.controllers;
 
-import be.pxl.healthcareapi.config.SecurityConfig;
-import be.pxl.healthcareapi.domein.VitalsSnapshot;
+import be.pxl.healthcareapi.authentication.config.SecurityConfig;
+import be.pxl.healthcareapi.defibrillator.controllers.DefibrillatorController;
+import be.pxl.healthcareapi.vitals.domein.VitalsSnapshot;
 import be.pxl.healthcareapi.exception.NotFoundException;
-import be.pxl.healthcareapi.services.DefibrillatorService;
+import be.pxl.healthcareapi.defibrillator.services.DefibrillatorService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;

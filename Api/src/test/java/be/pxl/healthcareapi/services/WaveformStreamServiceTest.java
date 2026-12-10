@@ -1,9 +1,11 @@
 package be.pxl.healthcareapi.services;
 
-import be.pxl.healthcareapi.domein.VitalsSnapshot;
-import be.pxl.healthcareapi.domein.waveforms.WaveformSource;
-import be.pxl.healthcareapi.dto.WaveformChunk;
-import be.pxl.healthcareapi.repositories.VitalsRepository;
+import be.pxl.healthcareapi.vitals.domein.VitalsSnapshot;
+import be.pxl.healthcareapi.vitals.domein.waveforms.WaveformSource;
+import be.pxl.healthcareapi.vitals.dto.WaveformChunk;
+import be.pxl.healthcareapi.vitals.repository.VitalsRepository;
+import be.pxl.healthcareapi.room.services.RoomSimulationOperations;
+import be.pxl.healthcareapi.vitals.services.WaveformStreamService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -27,7 +29,8 @@ public class WaveformStreamServiceTest {
 
     @Mock VitalsRepository vitals;
     @Mock SimpMessagingTemplate messaging;
-    @Mock RoomSimulationService simulations;
+    @Mock
+    RoomSimulationOperations simulations;
     @Captor ArgumentCaptor<Object> payloadCaptor;
 
     private final AtomicLong clock = new AtomicLong(0);
