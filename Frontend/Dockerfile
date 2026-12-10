@@ -20,7 +20,7 @@ RUN npm run build
 # ==============================================================================
 # Stage 2: Hardened Unprivileged Nginx Gateway & SPA Host
 # ==============================================================================
-FROM nginxinc/nginx-unprivileged:1.27-alpine
+FROM nginxinc/nginx-unprivileged:1.31-alpine
 
 USER root
 
