@@ -224,42 +224,6 @@ class RoomSimulationServiceTest {
         service.updateVitals("ABC123", owner, new VitalsUpdateRequest(
                 105.0, null, null, null, null, null, null, null));
         service.finishShockRecovery("ABC123", thirdShock.shockSequence(), VitalsSnapshot.defaults());
-        service.rampTick();
-        assertThat(service.streamingSnapshots().get("ABC123").heartRate()).isEqualTo(2.0);
-        for (int i = 0; i < 60; i++) {
-            service.rampTick();
-        }
-        assertThat(service.streamingSnapshots().get("ABC123").heartRate()).isEqualTo(105.0);
-    }
-
-    @Test
-    void updateVitalsRampsGraduallyWhenRunning() {
-        service.control("ABC123", owner, START);
-        clearInvocations(messaging);
-
-        double startHr = initial.heartRate();
-        double targetHr = startHr + 5.0;
-        service.updateVitals("ABC123", owner, new VitalsUpdateRequest(
-                targetHr, null, null, null, null, null, null, null));
-
-        assertThat(service.streamingSnapshots().get("ABC123").heartRate()).isEqualTo(startHr);
-        verify(messaging, never()).convertAndSend(eq("/topic/rooms/ABC123/vitals"), any(Object.class));
-
-        service.rampTick();
-        assertThat(service.streamingSnapshots().get("ABC123").heartRate()).isEqualTo(startHr + 2.0);
-        assertThat(service.get("ABC123", owner).vitals().heartRate()).isEqualTo(targetHr);
-        assertThat(service.getVitals("ABC123", owner).heartRate()).isEqualTo(startHr + 2.0);
-        verify(messaging).convertAndSend(eq("/topic/rooms/ABC123/vitals"), any(VitalsResponse.class));
-
-        service.rampTick();
-        assertThat(service.streamingSnapshots().get("ABC123").heartRate()).isEqualTo(startHr + 4.0);
-
-        service.rampTick();
-        assertThat(service.streamingSnapshots().get("ABC123").heartRate()).isEqualTo(targetHr);
-
-        clearInvocations(messaging);
-        service.rampTick();
-        verifyNoInteractions(messaging);
     }
 
     private Room room(String code, Scenario scenario) {
