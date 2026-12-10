@@ -29,17 +29,17 @@ public class VitalsServiceTest {
     @Mock
     SimpMessagingTemplate messaging;
 
+    @Mock
+    VitalsRampService ramp;
+
     private final VitalsSnapshot current = new VitalsSnapshot(75, 98, 15, 38, 1.0, 120, 80, 36.5);
 
     private VitalsService service() {
-        return new VitalsService(repository, messaging);
+        return new VitalsService(repository, ramp);
     }
 
     private void applyUpdatesTo(VitalsSnapshot base) {
-        when(repository.update(any())).thenAnswer(inv -> {
-            UnaryOperator<VitalsSnapshot> change = inv.getArgument(0);
-            return change.apply(base);
-        });
+        when(ramp.target()).thenReturn(base);
     }
 
     @Test
@@ -129,22 +129,21 @@ public class VitalsServiceTest {
     }
 
     @Test
-    void successfulUpdatePublishesVitals() {
+    void successfulUpdateSetsRampTarget() {
         applyUpdatesTo(current);
 
         service().update(new VitalsUpdateRequest(90.0, null, null, null, null, null, null, null));
 
-        verify(messaging).convertAndSend(eq("/topic/vitals"), any(VitalsResponse.class));
+        verify(ramp).setTarget(new VitalsSnapshot(90, 98, 15, 38, 1.0, 120, 80, 36.5));
     }
 
     @Test
-    void temperatureUpdatesAreValidatedAndBroadcastWithoutChangingOtherValues() {
+    void temperatureUpdatesAreValidatedAndSetAsTargetWithoutChangingOtherValues() {
         applyUpdatesTo(current);
+        var expected = new VitalsSnapshot(75, 98, 15, 38, 1, 120, 80, 38.2);
         var result = service().update(new VitalsUpdateRequest(null, null, null, null, null, null, null, 38.2));
-        assertThat(result).isEqualTo(new VitalsSnapshot(75, 98, 15, 38, 1, 120, 80, 38.2));
-        var sent = ArgumentCaptor.forClass(VitalsResponse.class);
-        verify(messaging).convertAndSend(eq("/topic/vitals"), sent.capture());
-        assertThat(sent.getValue().temperature()).isEqualTo(38.2);
+        assertThat(result).isEqualTo(expected);
+        verify(ramp).setTarget(expected);
     }
 
     @Test
@@ -175,10 +174,33 @@ public class VitalsServiceTest {
                 .isEqualTo(new VitalsSnapshot(75, 98, 15, 38, 1.0, 250, 80, 36.5));
         verifyNoInteractions(repository, messaging);
 
-        applyUpdatesTo(current);
-        assertThatThrownBy(() -> service().update(request))
+        var outOfRange = new VitalsUpdateRequest(75.0, 98.0, 15.0, 38.0, 1.0, 301.0, 80.0, null);
+        assertThatThrownBy(() -> service().update(outOfRange))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("sysIbp");
         verifyNoInteractions(messaging);
+    }
+
+    @Test
+    void approachStopsAtTargetWithoutOvershoot() {
+        assertThat(VitalsRampService.approach(75, 80, 2)).isEqualTo(77);
+        assertThat(VitalsRampService.approach(77, 80, 2)).isEqualTo(79);
+        assertThat(VitalsRampService.approach(79, 80, 2)).isEqualTo(80);
+        assertThat(VitalsRampService.approach(80, 80, 2)).isEqualTo(80);
+    }
+
+    @Test
+    void approachReachesZeroExactlyForFlatline() {
+        assertThat(VitalsRampService.approach(3, 0, 2)).isEqualTo(1);
+        assertThat(VitalsRampService.approach(1, 0, 2)).isEqualTo(0);
+    }
+
+    @Test
+    void approachRoundsFloatingPointStepsCleanly() {
+        double value = 15.0;
+        for (int i = 0; i < 60; i++) {
+            value = VitalsRampService.approach(value, 25.0, 0.1);
+        }
+        assertThat(value).isEqualTo(21.0);
     }
 }
