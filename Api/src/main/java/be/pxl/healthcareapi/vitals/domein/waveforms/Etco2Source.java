@@ -10,9 +10,11 @@ public class Etco2Source implements WaveformSource {
     private static final double PLATEAU_START = 0.46;
     private static final double DOWNSTROKE_START = 0.92;
 
-    private static final double PHASE_I_LEVEL = 0.08;    // fraction of ETCO2 reached at end of phase I
-    private static final double PLATEAU_SLOPE = 0.03;    // alveolar upslope across the plateau
-    private static final double CARDIOGENIC_MMHG = 0.6;  // heartbeat oscillation on the plateau
+    private static final double PHASE_I_LEVEL = 0.08;     // fraction of ETCO2 at the end of phase I
+    private static final double PHASE_II_CURVE = 1.6;     // >1 makes the rise steepen toward the corner
+    private static final double PLATEAU_SLOPE = 0.10;     // plateau climbs this fraction of ETCO2, ending at ETCO2
+    private static final double CARDIOGENIC_MMHG = 0.8;   // heartbeat ripple on the plateau
+    private static final double CORNER_ROUNDING = 0.04;   // half-width of the blend zone, as a fraction of the cycle
 
     @Override public String channel() { return "etco2"; }
     @Override public int sampleRate() { return 50; }
@@ -37,26 +39,58 @@ public class Etco2Source implements WaveformSource {
             return 0.0;
         }
         if (p < PHASE_II_START) {
+            // Phase I: eases off the baseline with zero slope at both ends
             double t = (p - PHASE_I_START) / (PHASE_II_START - PHASE_I_START);
             return e * PHASE_I_LEVEL * smoothstep(t);
         }
-        if (p < PLATEAU_START) {
-            double t = (p - PHASE_II_START) / (PLATEAU_START - PHASE_II_START);
-            double base = e * PHASE_I_LEVEL;
-            return base + (e - base) * smoothstep(t);
+
+        double blendStart = PLATEAU_START - CORNER_ROUNDING;
+        double blendEnd = PLATEAU_START + CORNER_ROUNDING;
+
+        if (p < blendStart) {
+            return expiratoryUpstroke(p, e);
+        }
+        if (p < blendEnd) {
+            // Both curves meet at the plateau start value, so the blend is continuous.
+            // The weight eases in and out, so the slope changes gradually across the corner.
+            double w = smoothstep((p - blendStart) / (blendEnd - blendStart));
+            return (1 - w) * expiratoryUpstroke(p, e) + w * plateau(p, e, v);
         }
         if (p < DOWNSTROKE_START) {
-            double t = (p - PLATEAU_START) / (DOWNSTROKE_START - PLATEAU_START);
-            double plateau = e * (1 + PLATEAU_SLOPE * t);
-            int beatsPerBreath = v.respRate() > 0 ? Math.max(1, (int) Math.round(v.heartRate() / v.respRate())) : 1;
-            double ripple = CARDIOGENIC_MMHG
-                    * Math.sin(2 * Math.PI * beatsPerBreath * p)
-                    * Math.sin(Math.PI * t);
-            return Math.max(plateau + ripple, 0.0);
+            return plateau(p, e, v);
         }
+
+        // Downstroke: starts from the measured value and falls back to baseline
         double t = (p - DOWNSTROKE_START) / (1.0 - DOWNSTROKE_START);
-        double start = e * (1 + PLATEAU_SLOPE);
-        return start * (1 - smoothstep(t));
+        return e * (1 - smoothstep(t));
+    }
+
+    /**
+     * Steep, convex rise from the phase I level up to the plateau start value.
+     * Holds that value after PLATEAU_START, so it never overshoots.
+     */
+    private static double expiratoryUpstroke(double p, double e) {
+        double base = e * PHASE_I_LEVEL;
+        double plateauStart = e * (1 - PLATEAU_SLOPE);
+        double t = Math.clamp((p - PHASE_II_START) / (PLATEAU_START - PHASE_II_START), 0, 1);
+        return base + (plateauStart - base) * Math.pow(t, PHASE_II_CURVE);
+    }
+
+    /**
+     * Alveolar plateau. Holds the plateau start value until PLATEAU_START, then climbs
+     * to the measured value. The ripple is zero at both ends, so it doesn't add a step.
+     */
+    private double plateau(double p, double e, VitalsSnapshot v) {
+        double plateauStart = e * (1 - PLATEAU_SLOPE);
+        double t = Math.clamp((p - PLATEAU_START) / (DOWNSTROKE_START - PLATEAU_START), 0, 1);
+
+        int beatsPerBreath = Math.max(1, (int) Math.round(v.heartRate() / v.respRate()));
+        double ripple = CARDIOGENIC_MMHG
+                * Math.sin(2 * Math.PI * beatsPerBreath * p)
+                * Math.sin(Math.PI * t);
+
+        double value = plateauStart + (e - plateauStart) * t + ripple;
+        return Math.clamp(value, 0.0, e);
     }
 
     private static double smoothstep(double t) {

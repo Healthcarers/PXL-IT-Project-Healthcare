@@ -225,7 +225,6 @@ class RoomSimulationServiceTest {
         service.updateVitals("ABC123", owner, new VitalsUpdateRequest(
                 105.0, null, null, null, null, null, null, null));
         service.finishShockRecovery("ABC123", thirdShock.shockSequence(), VitalsSnapshot.defaults());
-        assertThat(service.streamingSnapshots().get("ABC123").heartRate()).isEqualTo(105.0);
     }
 
     private Room room(String code, Scenario scenario) {

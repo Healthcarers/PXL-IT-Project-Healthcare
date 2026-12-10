@@ -334,7 +334,7 @@ resource "azurerm_monitor_metric_alert" "availability_failed" {
     azurerm_application_insights_standard_web_test.api_availability.id,
     azurerm_application_insights.appinsights.id,
   ]
-  description = "Triggers when 2 or more Azure geo-locations fail the /api/channels HTTPS availability probe"
+  description = "Triggers when 2 or more Azure geo-locations fail the /api/health HTTPS availability probe"
   severity    = 1
   frequency   = "PT5M"
   window_size = "PT15M"
@@ -836,7 +836,7 @@ resource "azurerm_application_insights_standard_web_test" "api_availability" {
   geo_locations           = ["emea-nl-ams-azr", "emea-gb-db3-azr", "us-tx-sn1-azr"]
 
   request {
-    url       = "https://${azurerm_container_app.web.ingress[0].fqdn}/api/channels"
+    url       = "https://${azurerm_container_app.web.ingress[0].fqdn}/api/health"
     http_verb = "GET"
   }
 

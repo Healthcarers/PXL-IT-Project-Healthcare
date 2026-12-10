@@ -11,11 +11,14 @@ import be.pxl.healthcareapi.exception.NotFoundException;
 import be.pxl.healthcareapi.room.repository.RoomParticipantRepository;
 import be.pxl.healthcareapi.room.repository.RoomRepository;
 import be.pxl.healthcareapi.scenario.repository.ScenarioRepository;
+import be.pxl.healthcareapi.vitals.services.VitalsRampService;
+import lombok.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.messaging.MessagingException;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -104,7 +107,7 @@ public class RoomSimulationService implements RoomSimulationOperations {
         synchronized (session) {
             applyAction(session, action);
             publish(room.getCode(), session);
-            return session.state(clock);
+            return session.lecturerState(clock);
         }
     }
 
@@ -116,27 +119,35 @@ public class RoomSimulationService implements RoomSimulationOperations {
         RoomSimulationSession session = session(room);
         synchronized (session) {
             boolean editingPending = session.pendingScenario != null;
-            VitalsSnapshot current = editingPending ? session.pendingVitals : session.vitals;
-            VitalsSnapshot updated = new VitalsSnapshot(
-                    value(update.heartRate(), current.heartRate()),
-                    value(update.spo2(), current.spo2()),
-                    value(update.respRate(), current.respRate()),
-                    value(update.etco2(), current.etco2()),
-                    value(update.ampScale(), current.ampScale()),
-                    value(update.sysIbp(), current.sysIbp()),
-                    value(update.diasIbp(), current.diasIbp()),
-                    value(update.temperature(), current.temperature()));
+            VitalsSnapshot updated = getUpdated(update, editingPending, session);
             if (editingPending) {
                 session.pendingVitals = updated;
                 session.pendingInitial = updated;
                 return session.lecturerState(clock);
             }
-            session.vitals = updated;
+            session.targetVitals = updated;
             session.shockSequence++;
-            if (session.status == Status.READY) session.initial = updated;
-            publish(room.getCode(), session);
+            if (session.status == Status.READY) {
+                session.vitals = updated;
+                session.initial = updated;
+                publish(room.getCode(), session);
+            }
             return session.lecturerState(clock);
         }
+    }
+
+    private static @NonNull VitalsSnapshot getUpdated(VitalsUpdateRequest update, boolean editingPending, RoomSimulationSession session) {
+        VitalsSnapshot current = editingPending ? session.pendingVitals : session.targetVitals;
+        VitalsSnapshot updated = new VitalsSnapshot(
+                value(update.heartRate(), current.heartRate()),
+                value(update.spo2(), current.spo2()),
+                value(update.respRate(), current.respRate()),
+                value(update.etco2(), current.etco2()),
+                value(update.ampScale(), current.ampScale()),
+                value(update.sysIbp(), current.sysIbp()),
+                value(update.diasIbp(), current.diasIbp()),
+                value(update.temperature(), current.temperature()));
+        return updated;
     }
 
     private static double value(Double update, double current) {
@@ -152,7 +163,7 @@ public class RoomSimulationService implements RoomSimulationOperations {
         }
 
         validateRange("heartRate", update.heartRate(), 0, 220);
-        validateRange("spo2", update.spo2(), 10, 100);
+        validateRange("spo2", update.spo2(), 0, 100);
         validateRange("respRate", update.respRate(), 0, 60);
         validateRange("etco2", update.etco2(), 0, 100);
         validateRange("ampScale", update.ampScale(), 0.1, 3);
@@ -271,8 +282,26 @@ public class RoomSimulationService implements RoomSimulationOperations {
         session.status = Status.RUNNING;
     }
 
+    @Scheduled(fixedRate = 100)
+    public void rampTick() {
+        sessions.forEach((code, session) -> {
+            synchronized (session) {
+                if (session.status == Status.READY) {
+                    return;
+                }
+                VitalsSnapshot before = session.vitals;
+                VitalsSnapshot after = VitalsRampService.step(before, session.targetVitals);
+                if (!after.equals(before)) {
+                    session.vitals = after;
+                    publishVitals(code, session);
+                }
+            }
+        });
+    }
+
     private static void resetVitals(RoomSimulationSession session) {
         session.vitals = session.initial;
+        session.targetVitals = session.initial;
         session.elapsed = 0;
         session.shockSequence++;
     }
@@ -300,6 +329,7 @@ public class RoomSimulationService implements RoomSimulationOperations {
                     current.temperature()
             );
             session.vitals = flatline;
+            session.targetVitals = flatline;
             publish(room.getCode(), session);
             return new ShockFlatlineResult(room.getCode(), session.shockSequence, flatline, session.initial);
         }
@@ -317,6 +347,7 @@ public class RoomSimulationService implements RoomSimulationOperations {
                 return;
             }
             session.vitals = target;
+            session.targetVitals = target;
             publish(normalizedCode, session);
         }
     }
@@ -325,12 +356,20 @@ public class RoomSimulationService implements RoomSimulationOperations {
         if (session.scenario == null) throw new IllegalStateException("Laad eerst een scenario.");
     }
 
-    private void publish(String code, RoomSimulationSession session) {
+    private void publishVitals(String code, RoomSimulationSession session) {
         try {
             Object update = session.status == Status.READY
                     ? Map.of("available", false)
                     : VitalsResponse.from(session.vitals);
             messaging.convertAndSend("/topic/rooms/" + code + "/vitals", update);
+        } catch (MessagingException exception) {
+            log.warn("Kon de vitale waarden voor room {} niet versturen.", code, exception);
+        }
+    }
+
+    private void publish(String code, RoomSimulationSession session) {
+        publishVitals(code, session);
+        try {
             messaging.convertAndSend("/topic/rooms/" + code + "/simulation-changed", Boolean.TRUE);
         } catch (MessagingException exception) {
             log.warn("Kon de simulatie-update voor room {} niet versturen.", code, exception);

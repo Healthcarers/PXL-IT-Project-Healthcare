@@ -11,6 +11,7 @@ import Spo2ControlCard from "./parameters/Spo2ControlCard.vue";
 import CapnoRespControlCard from "./parameters/CapnoRespControlCard.vue";
 import type { CapnoRespMode } from "../../types/lector";
 import BloodPressureControlCard from "./parameters/BloodPressureControlCard.vue";
+import TemperatureControlComponent from "./parameters/temperature/TemperatureControlComponent.vue";
 
 const store = useParameterStore();
 
@@ -61,9 +62,9 @@ function updateParam<K extends keyof Parameters>(
 <template>
   <section
     aria-label="Parameters (realtime)"
-    class="flex flex-col rounded-2xl border border-[#222228] bg-[#0e0e11] p-4 sm:p-5"
+    class="flex flex-col rounded-2xl border border-[#222228] bg-[#0e0e11] p-3 sm:p-4"
   >
-    <div class="mb-4">
+    <div class="mb-2">
       <h2 class="!m-0 text-base font-bold text-white">Parameters (realtime)</h2>
     </div>
 
@@ -92,7 +93,7 @@ function updateParam<K extends keyof Parameters>(
       </p>
     </div>
 
-    <div class="grid flex-1 grid-cols-1 gap-4 sm:grid-cols-2">
+    <div class="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2">
       <HeartRateControlCard
         :room-code="roomCode"
         :model-value="props.parameters.heartRate"
@@ -131,6 +132,17 @@ function updateParam<K extends keyof Parameters>(
         @update:resp-rate="updateParam('respRate', $event)"
         @out-of-range="handleOutOfRange($event)"
       />
+
+      <div class="col-span-full w-full">
+        <TemperatureControlComponent
+          :model-value="props.parameters.temperature"
+          :room-code="roomCode"
+          horizontal
+          :out-of-range="outOfRangeKey === 'temperature'"
+          @update:model-value="updateParam('temperature', $event)"
+          @out-of-range="handleOutOfRange('temperature')"
+        />
+      </div>
     </div>
   </section>
 </template>

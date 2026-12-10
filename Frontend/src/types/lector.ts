@@ -65,14 +65,14 @@ export const PARAMETER_BOUNDS: Record<ParameterKey, ParameterBounds> = {
       "De hartslag moet tussen 0 en 220 bpm liggen. De waarde is niet doorgestuurd naar de cursisten.",
   },
   spo2: {
-    min: 10,
+    min: 0,
     max: 100,
     step: 1,
     unit: "%",
-    rangeLabel: "bereik 10–100 %",
-    outOfRangeLabel: "buiten bereik 10–100",
+    rangeLabel: "bereik 0–100 %",
+    outOfRangeLabel: "buiten bereik 0–100",
     errorMessage:
-      "De SpO₂ moet tussen 10 en 100 % liggen. De waarde is niet doorgestuurd naar de cursisten.",
+      "De SpO₂ moet tussen 0 en 100 % liggen. De waarde is niet doorgestuurd naar de cursisten.",
   },
   sysIbp: BP_BOUNDS,
   diasIbp: BP_BOUNDS,
@@ -99,9 +99,9 @@ export const PARAMETER_BOUNDS: Record<ParameterKey, ParameterBounds> = {
   temperature: {
     min: 30.0,
     max: 43.0,
-    step: 0.1,
+    step: 0.5,
     unit: "°C",
-    rangeLabel: "stap 0,1 °C",
+    rangeLabel: "stap 0,5 °C",
     outOfRangeLabel: "buiten bereik 30,0–43,0",
     errorMessage:
       "De temperatuur moet tussen 30,0 en 43,0 °C liggen. De waarde is niet doorgestuurd naar de cursisten.",

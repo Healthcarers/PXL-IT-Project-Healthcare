@@ -10,6 +10,7 @@ final class RoomSimulationSession {
     RoomScenarioResponse scenario;
     VitalsSnapshot initial;
     VitalsSnapshot vitals;
+    VitalsSnapshot targetVitals;
     RoomScenarioResponse pendingScenario;
     VitalsSnapshot pendingInitial;
     VitalsSnapshot pendingVitals;
@@ -22,6 +23,7 @@ final class RoomSimulationSession {
         this.scenario = scenario;
         this.initial = initial;
         this.vitals = initial;
+        this.targetVitals = initial;
     }
 
     long elapsedMillis(LongSupplier clock) {
@@ -38,13 +40,14 @@ final class RoomSimulationSession {
             return new RoomSimulationService.State(pendingScenario, RoomSimulationService.Status.READY,
                     0, VitalsResponse.from(pendingVitals));
         }
-        return state(clock);
+        return new RoomSimulationService.State(scenario, status, elapsedMillis(clock), VitalsResponse.from(targetVitals));
     }
 
     void activatePending() {
         scenario = pendingScenario;
         initial = pendingInitial;
         vitals = pendingVitals;
+        targetVitals = pendingVitals;
         status = RoomSimulationService.Status.READY;
         elapsed = 0;
         shockSequence++;
