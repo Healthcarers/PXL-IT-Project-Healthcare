@@ -37,7 +37,7 @@ public class RoomSimulationService implements RoomSimulationOperations {
     public enum Status { READY, RUNNING, PAUSED }
     public enum Action { START, PAUSE, RESTART }
     public record State(RoomScenarioResponse scenario, Status status, long elapsedMillis, VitalsResponse vitals) {}
-    public record ShockFlatlineResult(String roomCode, long shockSequence, VitalsSnapshot flatline, VitalsSnapshot scenarioBaseline) {}
+    public record ShockFlatlineResult(String roomCode, long shockSequence, VitalsSnapshot flatline, double preShockHeartRate) {}
 
     private static final Logger log = LoggerFactory.getLogger(RoomSimulationService.class);
     private final RoomRepository rooms;
@@ -62,13 +62,13 @@ public class RoomSimulationService implements RoomSimulationOperations {
         this.clock = clock;
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
     @Override
     public State get(String code, UUID userId) {
         return session(hostRoom(code, userId)).lecturerState(clock);
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
     @Override
     public VitalsResponse getVitals(String code, UUID userId) {
         Room room = startedRoom(code);
@@ -79,7 +79,7 @@ public class RoomSimulationService implements RoomSimulationOperations {
         }
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
     @Override
     public State load(String code, UUID userId, UUID scenarioId) {
         Room room = hostRoom(code, userId);
@@ -98,7 +98,7 @@ public class RoomSimulationService implements RoomSimulationOperations {
         }
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
     @Override
     public State control(String code, UUID userId, Action action) {
         Room room = hostRoom(code, userId);
@@ -111,7 +111,7 @@ public class RoomSimulationService implements RoomSimulationOperations {
         }
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
     @Override
     public State updateVitals(String code, UUID userId, VitalsUpdateRequest update) {
         Room room = hostRoom(code, userId);
@@ -126,7 +126,10 @@ public class RoomSimulationService implements RoomSimulationOperations {
                 return session.lecturerState(clock);
             }
             session.targetVitals = updated;
-            session.shockSequence++;
+            if (update.heartRate() != null) {
+                session.shockSequence++;
+                session.pendingShockRecoveryHeartRate = null;
+            }
             if (session.status == Status.READY) {
                 session.vitals = updated;
                 session.initial = updated;
@@ -212,7 +215,7 @@ public class RoomSimulationService implements RoomSimulationOperations {
     }
 
     private Room startedRoom(String code) {
-        Room room = rooms.findForUpdate(code.toUpperCase())
+        Room room = rooms.findByCode(code.toUpperCase())
                 .orElseThrow(() -> new NotFoundException("Room niet gevonden: " + code));
         if (room.getStatus() != RoomStatus.STARTED) {
             throw new IllegalStateException("De simulatie van deze room is niet actief.");
@@ -304,9 +307,10 @@ public class RoomSimulationService implements RoomSimulationOperations {
         session.targetVitals = session.initial;
         session.elapsed = 0;
         session.shockSequence++;
+        session.pendingShockRecoveryHeartRate = null;
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
     @Override
     public ShockFlatlineResult startShockFlatline(String code, UUID userId) {
         Room room = startedRoom(code);
@@ -318,25 +322,20 @@ public class RoomSimulationService implements RoomSimulationOperations {
             }
             session.shockSequence++;
             VitalsSnapshot current = session.vitals;
-            VitalsSnapshot flatline = new VitalsSnapshot(
-                    0.0,
-                    current.spo2(),
-                    current.respRate(),
-                    current.etco2(),
-                    current.ampScale(),
-                    current.sysIbp(),
-                    current.diasIbp(),
-                    current.temperature()
-            );
+            double preShockHeartRate = session.pendingShockRecoveryHeartRate != null
+                    ? session.pendingShockRecoveryHeartRate
+                    : current.heartRate();
+            session.pendingShockRecoveryHeartRate = preShockHeartRate;
+            VitalsSnapshot flatline = current.withHeartRate(0.0);
             session.vitals = flatline;
-            session.targetVitals = flatline;
+            session.targetVitals = session.targetVitals.withHeartRate(0.0);
             publish(room.getCode(), session);
-            return new ShockFlatlineResult(room.getCode(), session.shockSequence, flatline, session.initial);
+            return new ShockFlatlineResult(room.getCode(), session.shockSequence, flatline, preShockHeartRate);
         }
     }
 
     @Override
-    public void finishShockRecovery(String roomCode, long expectedSequence, VitalsSnapshot target) {
+    public void finishShockRecovery(String roomCode, long expectedSequence, double recoveredHeartRate) {
         String normalizedCode = roomCode.toUpperCase();
         RoomSimulationSession session = sessions.get(normalizedCode);
         if (session == null) {
@@ -346,8 +345,9 @@ public class RoomSimulationService implements RoomSimulationOperations {
             if (session.shockSequence != expectedSequence || session.status == Status.READY) {
                 return;
             }
-            session.vitals = target;
-            session.targetVitals = target;
+            session.pendingShockRecoveryHeartRate = null;
+            session.vitals = session.vitals.withHeartRate(recoveredHeartRate);
+            session.targetVitals = session.targetVitals.withHeartRate(recoveredHeartRate);
             publish(normalizedCode, session);
         }
     }

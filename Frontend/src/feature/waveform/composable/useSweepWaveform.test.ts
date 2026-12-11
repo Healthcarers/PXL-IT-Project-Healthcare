@@ -183,3 +183,25 @@ describe("unsubscribe on unmount", () => {
     expect(stubs.unsubscribe).not.toHaveBeenCalled();
   });
 });
+
+describe("paused rendering", () => {
+  it("buffers incoming chunks while paused and flushes when resumed", async () => {
+    const paused = ref(true);
+    const scope = effectScope();
+    stubs.unmountHooks.push(() => scope.stop());
+    const { points, cursorX } = scope.run(() =>
+      useSweepWaveform("spo2", WINDOW_MS, RATE, 40, paused),
+    )!;
+
+    deliver(0, [0.2, 0.4, 0.6]);
+    expect(points.value).toEqual([]);
+    expect(cursorX.value).toBe(0);
+
+    paused.value = false;
+    await nextTick();
+
+    expect(points.value).toHaveLength(CAPACITY);
+    expect(ys(points).slice(0, 3)).toEqual([0.2, 0.4, 0.6]);
+    expect(cursorX.value).toBe((2 * 1000) / RATE);
+  });
+});

@@ -9,9 +9,11 @@ import { useVitals } from "../../vitals/composable/useVitals";
 const props = withDefaults(
   defineProps<{
     preview?: boolean;
+    paused?: boolean;
   }>(),
   {
     preview: false,
+    paused: false,
   },
 );
 
@@ -27,7 +29,13 @@ const active = computed<boolean>({
     }
   },
 });
-const { points, cursorX } = useSweepWaveform("ibp", WINDOW_MS, SAMPLE_RATE);
+const { points, cursorX } = useSweepWaveform(
+  "ibp",
+  WINDOW_MS,
+  SAMPLE_RATE,
+  40,
+  () => props.paused,
+);
 const { vitals } = useVitals();
 const yMax = computed(() =>
   Math.max(
