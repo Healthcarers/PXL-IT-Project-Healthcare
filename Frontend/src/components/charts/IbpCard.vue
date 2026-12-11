@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import {useVitals} from "../../composables/useVitals.ts";
 import {useChannelActive} from "../../composables/useChannelActive.ts";
+import { formatBloodPressure } from "./formatMonitorVital.ts";
 import MonitorCard from "./MonitorCard.vue";
 
 const props = withDefaults(defineProps<{
@@ -35,7 +36,7 @@ function handleToggle(): void {
         preview ? 'text-[46px]' : 'text-[clamp(20px,4vh,56px)]',
         { 'opacity-[0.35]': !isActive },
       ]">
-        {{ !isActive || vitals?.sysIbp == null || vitals?.diasIbp == null ? '--' : `${vitals.sysIbp}/${vitals.diasIbp}` }}
+        {{ !isActive ? '--' : formatBloodPressure(vitals?.sysIbp, vitals?.diasIbp) }}
       </span>
     </div>
   </MonitorCard>

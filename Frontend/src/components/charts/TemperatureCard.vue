@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useChannelActive } from '../../composables/useChannelActive'
 import { useVitals } from '../../composables/useVitals'
+import { formatTemperature } from './formatMonitorVital'
 import MonitorCard from './MonitorCard.vue'
 
 const props = withDefaults(defineProps<{ preview?: boolean }>(), { preview: false })
@@ -29,7 +30,7 @@ function handleToggle() {
     >
       <span class="font-extrabold leading-none tabular-nums text-white transition-opacity"
         :class="[preview ? 'text-[56px]' : 'text-[clamp(40px,5vw,72px)]', { 'opacity-[0.35]': !isActive }]">
-        {{ isActive && vitals?.temperature != null ? vitals.temperature.toFixed(1) : '--' }}
+        {{ isActive ? formatTemperature(vitals?.temperature) : '--' }}
       </span>
     </div>
   </MonitorCard>

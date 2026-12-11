@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import {useVitals} from "../../composables/useVitals.ts";
 import {useChannelActive} from "../../composables/useChannelActive.ts";
+import { formatWholeVital } from "./formatMonitorVital.ts";
 import MonitorCard from "./MonitorCard.vue";
 
 const props = withDefaults(defineProps<{
@@ -36,7 +37,7 @@ function handleToggle() {
               { 'opacity-[0.35]': !isActive },
             ]"
       >
-        {{ !isActive ? '--' : (vitals?.etco2 ?? '--') }}
+        {{ !isActive ? '--' : formatWholeVital(vitals?.etco2) }}
       </span>
     </div>
   </MonitorCard>

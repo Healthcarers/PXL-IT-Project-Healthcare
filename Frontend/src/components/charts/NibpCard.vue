@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {useVitals} from "../../composables/useVitals.ts";
 import {computed, onBeforeUnmount, ref} from "vue";
+import { formatBloodPressure } from "./formatMonitorVital.ts";
 import MonitorCard from "./MonitorCard.vue";
 
 const props = withDefaults(defineProps<{
@@ -37,7 +38,7 @@ const shown = computed(() =>
 );
 
 const display = computed(() =>
-  shown.value ? `${shown.value.sys}/${shown.value.dias}` : '--'
+  shown.value ? formatBloodPressure(shown.value.sys, shown.value.dias) : '--'
 );
 
 function delay(ms: number): Promise<void> {
