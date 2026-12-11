@@ -52,6 +52,15 @@ vi.mock("../../composables/useRoom", () => ({
   useRoom: vi.fn(),
 }));
 
+vi.mock("./FeedbackView.vue", () => ({
+  default: defineComponent({
+    props: { code: String, embedded: Boolean },
+    setup() {
+      return () => h("section", { "data-testid": "feedback-panel" }, "Feedback geven");
+    },
+  }),
+}));
+
 vi.mock("../../composables/useHeartbeatSound.ts", () => ({
   useHeartbeatSound: heartbeatSoundMock,
 }));
@@ -195,7 +204,25 @@ describe("LectorDashboardView.vue", () => {
     expect(roomDetails).toContain("Room 48K7QX");
     expect(roomDetails).toContain("Lector: Inge Maes");
     expect(roomDetails).toContain("3 cursisten verbonden");
+    expect(roomDetails).toContain("Feedback geven");
     expect(roomDetails).toContain("Room sluiten");
+    const headerButtons = wrapper.get("header").findAll("button");
+    expect(headerButtons.findIndex((button) => button.text() === "Feedback geven"))
+      .toBeLessThan(headerButtons.findIndex((button) => button.text() === "Room sluiten"));
+    await headerButtons.find((button) => button.text() === "Feedback geven")!.trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="feedback-panel"]').exists()).toBe(true);
+    expect(pushMock).not.toHaveBeenCalled();
+    expect(wrapper.get('header button').text()).toContain("Live feed tonen");
+    const feedbackSlot = wrapper.get('[data-testid="preview-feedback-slot"]');
+    expect(feedbackSlot.classes()).toContain("h-[clamp(380px,52vh,500px)]");
+    expect(wrapper.get('[data-testid="feedback-panel"]').element.parentElement)
+      .toBe(feedbackSlot.element);
+    await wrapper.get('header button').trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="feedback-panel"]').exists()).toBe(false);
+    const previewSection = wrapper.get('section[aria-label="Wat de cursist ziet"]');
+    expect(previewSection.element.parentElement).toBe(feedbackSlot.element);
     expect(wrapper.findAll("header")).toHaveLength(1);
     expect(wrapper.find('[aria-label="Roomgegevens"]').exists()).toBe(false);
     expect(wrapper.find("nav").exists()).toBe(false);
@@ -206,6 +233,24 @@ describe("LectorDashboardView.vue", () => {
     expect(wrapper.text()).toContain("Scenario");
     expect(wrapper.findAll('[data-testid="mock-waveform-canvas"]')).toHaveLength(4);
     expect(useHeartbeatSound).not.toHaveBeenCalled();
+
+    wrapper.unmount();
+  });
+
+  it("toont een melding en opent geen feedbackpagina als de room geen cursisten heeft", async () => {
+    loadParticipantsMock.mockResolvedValue([roomParticipants[0]]);
+    const wrapper = mountDashboard();
+    await flushPromises();
+
+    await wrapper.findAll("button")
+      .find((button) => button.text() === "Feedback geven")!.trigger("click");
+    await flushPromises();
+
+    expect(wrapper.get('[role="status"]').text()).toBe(
+      "Er zijn geen cursisten in deze room",
+    );
+    expect(wrapper.find('[data-testid="feedback-panel"]').exists()).toBe(false);
+    expect(pushMock).not.toHaveBeenCalled();
 
     wrapper.unmount();
   });

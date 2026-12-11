@@ -7,14 +7,17 @@ const props = withDefaults(
     lectorName: string;
     cursistCount: number;
     closing?: boolean;
+    feedbackOpen?: boolean;
   }>(),
   {
     closing: false,
+    feedbackOpen: false,
   },
 );
 
 const emit = defineEmits<{
   "close-room": [];
+  "give-feedback": [];
   "request-logout": [];
 }>();
 
@@ -83,6 +86,14 @@ onUnmounted(() => {
       </div>
 
       <div class="flex items-center gap-2.5">
+        <button
+          type="button"
+          class="rounded-xl border border-[#ae9a64] bg-[#ae9a64] px-4 py-2 text-xs font-semibold text-[#111113] transition hover:bg-[#c0ad78]"
+          @click="emit('give-feedback')"
+        >
+          {{ feedbackOpen ? "Live feed tonen" : "Feedback geven" }}
+        </button>
+
         <button
           type="button"
           :disabled="closing"

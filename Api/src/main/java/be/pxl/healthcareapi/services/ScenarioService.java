@@ -1,5 +1,8 @@
 package be.pxl.healthcareapi.services;
 
+import be.pxl.healthcareapi.domein.Room;
+import be.pxl.healthcareapi.domein.RoomParticipant;
+import be.pxl.healthcareapi.domein.RoomStatus;
 import be.pxl.healthcareapi.domein.Scenario;
 import be.pxl.healthcareapi.domein.ScenarioEvaluation;
 import be.pxl.healthcareapi.domein.ScenarioStatus;
@@ -7,24 +10,38 @@ import be.pxl.healthcareapi.dto.ScenarioDto;
 import be.pxl.healthcareapi.dto.VitalsResponse;
 import be.pxl.healthcareapi.exception.BadRequestException;
 import be.pxl.healthcareapi.exception.NotFoundException;
+import be.pxl.healthcareapi.repositories.RoomParticipantRepository;
+import be.pxl.healthcareapi.repositories.RoomRepository;
 import be.pxl.healthcareapi.repositories.ScenarioEvaluationRepository;
 import be.pxl.healthcareapi.repositories.ScenarioRepository;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.ArrayList;
+import java.util.Collections;
 
 @Service
 @Transactional(readOnly = true)
 public class ScenarioService {
+    private static final int MAX_FEEDBACK_ITEMS = 100;
+
     private final ScenarioRepository scenarioRepository;
     private final ScenarioEvaluationRepository evaluationRepository;
+    private final RoomRepository roomRepository;
+    private final RoomParticipantRepository roomParticipantRepository;
 
-    public ScenarioService(ScenarioRepository scenarioRepository, ScenarioEvaluationRepository evaluationRepository) {
+    public ScenarioService(ScenarioRepository scenarioRepository, ScenarioEvaluationRepository evaluationRepository,
+                           RoomRepository roomRepository, RoomParticipantRepository roomParticipantRepository) {
         this.scenarioRepository = scenarioRepository;
         this.evaluationRepository = evaluationRepository;
+        this.roomRepository = roomRepository;
+        this.roomParticipantRepository = roomParticipantRepository;
     }
 
     @Transactional
@@ -41,6 +58,21 @@ public class ScenarioService {
         Scenario scenario = findScenarioForUpdate(id);
         scenario.updateDraft(request.name().strip(), request.description().strip(),
                 VitalsService.initialSnapshot(request.initialVitals()), cleanFeedbackItems(request), request.status());
+        return toDetails(scenario);
+    }
+
+    @Transactional
+    public ScenarioDto.Details addFeedbackItem(UUID id, ScenarioDto.AddFeedbackItem request) {
+        Scenario scenario = findScenarioForUpdate(id);
+        String item = request.item().strip();
+        if (scenario.getFeedbackItems().size() >= MAX_FEEDBACK_ITEMS) {
+            throw new BadRequestException("Een scenario kan maximaal 100 feedbackitems bevatten.");
+        }
+        if (scenario.getFeedbackItems().stream().anyMatch(existing ->
+                existing.equalsIgnoreCase(item))) {
+            throw new BadRequestException("Dit feedbackitem bestaat al in het scenario.");
+        }
+        scenario.addFeedbackItem(item);
         return toDetails(scenario);
     }
 
@@ -69,13 +101,24 @@ public class ScenarioService {
         if (results.size() != scenario.getFeedbackItems().size()) {
             throw new BadRequestException("Geef precies een beoordeling per feedbackitem.");
         }
-        return toEvaluation(evaluationRepository.save(new ScenarioEvaluation(scenario, evaluatorId, results)));
+        RoomParticipant participant = resolveParticipant(evaluatorId, request);
+        return toEvaluation(evaluationRepository.save(
+                new ScenarioEvaluation(scenario, evaluatorId, participant, results)));
     }
 
     public ScenarioDto.Evaluation getEvaluation(UUID scenarioId, UUID evaluationId, UUID evaluatorId) {
         return evaluationRepository.findByIdAndScenario_IdAndEvaluatorId(evaluationId, scenarioId, evaluatorId)
                 .map(ScenarioService::toEvaluation)
                 .orElseThrow(() -> new NotFoundException("Evaluatie niet gevonden: " + evaluationId));
+    }
+
+    public Optional<ScenarioDto.Evaluation> getEvaluationForParticipant(UUID scenarioId, UUID evaluatorId,
+                                                                        String roomCode, UUID participantId) {
+        RoomParticipant participant = resolveParticipant(evaluatorId, roomCode, participantId);
+        return evaluationRepository
+                .findFirstByScenario_IdAndEvaluatorIdAndParticipant_IdOrderByEvaluatedAtDesc(
+                        scenarioId, evaluatorId, participant.getId())
+                .map(ScenarioService::toEvaluation);
     }
 
     private Scenario findScenario(UUID id) {
@@ -86,6 +129,28 @@ public class ScenarioService {
     private Scenario findScenarioForUpdate(UUID id) {
         return scenarioRepository.findForUpdate(id)
                 .orElseThrow(() -> new NotFoundException("Scenario niet gevonden: " + id));
+    }
+
+    private RoomParticipant resolveParticipant(UUID evaluatorId, ScenarioDto.Evaluate request) {
+        if (request.participantId() == null && request.roomCode() == null) return null;
+        if (request.participantId() == null || request.roomCode() == null) {
+            throw new BadRequestException("Roomcode en cursist zijn allebei verplicht.");
+        }
+
+        return resolveParticipant(evaluatorId, request.roomCode(), request.participantId());
+    }
+
+    private RoomParticipant resolveParticipant(UUID evaluatorId, String roomCode, UUID participantId) {
+        Room room = roomRepository.findByCode(roomCode.toUpperCase(Locale.ROOT))
+                .orElseThrow(() -> new NotFoundException("Room niet gevonden: " + roomCode));
+        if (!room.getOwnerId().equals(evaluatorId)) {
+            throw new AccessDeniedException("Alleen de lector van de room kan feedback opslaan.");
+        }
+        if (room.getStatus() != RoomStatus.STARTED) {
+            throw new BadRequestException("Feedback kan alleen tijdens een gestarte room worden opgeslagen.");
+        }
+        return roomParticipantRepository.findByIdAndRoomId(participantId, room.getId())
+                .orElseThrow(() -> new NotFoundException("Cursist niet gevonden in deze room."));
     }
 
     private static ScenarioDto.Details toDetails(Scenario scenario) {
@@ -100,6 +165,9 @@ public class ScenarioService {
 
     private static ScenarioDto.Evaluation toEvaluation(ScenarioEvaluation evaluation) {
         return new ScenarioDto.Evaluation(evaluation.getId(), evaluation.getScenario().getId(),
-                evaluation.getEvaluatorId(), evaluation.getEvaluatedAt(), List.copyOf(evaluation.getResults()));
+                evaluation.getEvaluatorId(),
+                evaluation.getParticipant() == null ? null : evaluation.getParticipant().getId(),
+                evaluation.getEvaluatedAt(),
+                Collections.unmodifiableList(new ArrayList<>(evaluation.getResults())));
     }
 }

@@ -26,6 +26,10 @@ public class ScenarioEvaluation {
     @Column(nullable = false)
     private UUID evaluatorId;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "participant_id")
+    private RoomParticipant participant;
+
     @Column(nullable = false)
     private Instant evaluatedAt;
 
@@ -35,10 +39,40 @@ public class ScenarioEvaluation {
     @Column(name = "met", nullable = false)
     private List<Boolean> results = new ArrayList<>();
 
+    @ElementCollection
+    @CollectionTable(name = "scenario_evaluation_neutral_items",
+            joinColumns = @JoinColumn(name = "evaluation_id"))
+    @Column(name = "item_position", nullable = false)
+    private List<Integer> neutralPositions = new ArrayList<>();
+
     public ScenarioEvaluation(Scenario scenario, UUID evaluatorId, List<Boolean> results) {
+        this(scenario, evaluatorId, null, results);
+    }
+
+    public ScenarioEvaluation(Scenario scenario, UUID evaluatorId, RoomParticipant participant,
+                              List<Boolean> results) {
         this.scenario = scenario;
         this.evaluatorId = evaluatorId;
+        this.participant = participant;
         this.evaluatedAt = Instant.now();
-        this.results = new ArrayList<>(results);
+        this.results = new ArrayList<>(results.size());
+        this.neutralPositions = new ArrayList<>();
+        for (int index = 0; index < results.size(); index++) {
+            Boolean result = results.get(index);
+            this.results.add(Boolean.TRUE.equals(result));
+            if (result == null) {
+                this.neutralPositions.add(index);
+            }
+        }
+    }
+
+    public List<Boolean> getResults() {
+        List<Boolean> values = new ArrayList<>(results);
+        for (Integer position : neutralPositions) {
+            if (position >= 0 && position < values.size()) {
+                values.set(position, null);
+            }
+        }
+        return values;
     }
 }

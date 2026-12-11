@@ -16,6 +16,7 @@ import java.util.UUID;
 
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -67,6 +68,25 @@ class ScenarioControllerTest {
     }
 
     @Test
+    void allowsScenarioWithoutFeedbackItems() throws Exception {
+        var lector = auth("LECTOR", UUID.randomUUID());
+        var body = """
+                {
+                    "name": "Leeg scenario",
+                    "description": "Een scenario zonder checklist",
+                    "initialVitals": {
+                        "heartRate": 75, "spo2": 98, "respRate": 16, "etco2": 38,
+                        "ampScale": 1.0, "sysIbp": 120, "diasIbp": 80, "temperature": 36.5
+                    }
+                }
+                """;
+
+        mockMvc.perform(post(SCENARIOS).with(lector).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.feedbackItems").isEmpty());
+    }
+
+    @Test
     void storesScenarioAndManualEvaluationWithoutChangingLiveVitals() throws Exception {
         var lector = auth("LECTOR", UUID.randomUUID());
         var liveVitals = mockMvc.perform(get("/api/vitals")).andExpect(status().isOk())
@@ -112,6 +132,105 @@ class ScenarioControllerTest {
     }
 
     @Test
+    void storesFeedbackForTheSelectedParticipantInTheStartedRoom() throws Exception {
+        UUID lectorId = UUID.randomUUID();
+        UUID learnerId = UUID.randomUUID();
+        var lector = auth("LECTOR", lectorId);
+        var roomResponse = mockMvc.perform(post("/api/rooms").with(lector)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Feedback room\",\"description\":\"Oefening\"}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        var roomCode = objectMapper.readTree(roomResponse).path("code").asString();
+        var participantResponse = mockMvc.perform(post("/api/rooms/{code}/join", roomCode)
+                        .with(auth("CURSIST", learnerId)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        var participantId = objectMapper.readTree(participantResponse).path("id").asString();
+        var scenarioId = createScenario(lector);
+
+        mockMvc.perform(post("/api/rooms/{code}/start", roomCode).with(lector))
+                .andExpect(status().isOk());
+
+        String participantEvaluationPath = SCENARIOS + "/{id}/evaluations/participant";
+        mockMvc.perform(get(participantEvaluationPath, scenarioId).with(lector)
+                        .param("roomCode", roomCode)
+                        .param("participantId", participantId))
+                .andExpect(status().isNoContent());
+
+        var request = """
+                {
+                    "roomCode": "%s",
+                    "participantId": "%s",
+                    "results": [true, false]
+                }
+                """.formatted(roomCode, participantId);
+        var savedEvaluation = mockMvc.perform(post(SCENARIOS + "/{id}/evaluations", scenarioId).with(lector)
+                        .contentType(MediaType.APPLICATION_JSON).content(request))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.participantId").value(participantId))
+                .andExpect(jsonPath("$.results[0]").value(true))
+                .andExpect(jsonPath("$.results[1]").value(false))
+                .andReturn().getResponse().getContentAsString();
+        var evaluationId = objectMapper.readTree(savedEvaluation).path("id").asString();
+        mockMvc.perform(get(SCENARIOS + "/{id}/evaluations/{evaluationId}", scenarioId, evaluationId).with(lector))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.participantId").value(participantId))
+                .andExpect(jsonPath("$.results[0]").value(true));
+        mockMvc.perform(get(participantEvaluationPath, scenarioId).with(lector)
+                        .param("roomCode", roomCode)
+                        .param("participantId", participantId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.results[0]").value(true));
+        mockMvc.perform(get(participantEvaluationPath, scenarioId)
+                        .with(auth("LECTOR", UUID.randomUUID()))
+                        .param("roomCode", roomCode)
+                        .param("participantId", participantId))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post(SCENARIOS + "/{id}/evaluations", scenarioId).with(lector)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request.replace(participantId, UUID.randomUUID().toString())))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void addsFeedbackItemsToPublishedScenariosWithoutEditingExistingItems() throws Exception {
+        var lector = auth("LECTOR", UUID.randomUUID());
+        var scenarioId = createScenario(lector);
+        var path = SCENARIOS + "/{id}/feedback-items";
+
+        mockMvc.perform(post(path, scenarioId).with(lector)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"item\":\"Cursist controleert omgeving\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.feedbackItems[2]").value("Cursist controleert omgeving"));
+        mockMvc.perform(get(SCENARIOS + "/{id}", scenarioId).with(lector))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.feedbackItems[2]").value("Cursist controleert omgeving"));
+
+        mockMvc.perform(post(path, scenarioId).with(lector)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"item\":\"cursist controleert omgeving\"}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post(path, scenarioId).with(lector)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"item\":\" \"}"))
+                .andExpect(status().isBadRequest());
+
+        var draftBody = SCENARIO.replace("\"name\":", "\"status\": \"DRAFT\", \"name\":");
+        var draftResponse = mockMvc.perform(post(SCENARIOS).with(lector)
+                        .contentType(MediaType.APPLICATION_JSON).content(draftBody))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        var draftId = objectMapper.readTree(draftResponse).path("id").asString();
+        mockMvc.perform(post(path, draftId).with(lector)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"item\":\"Extra item\"}"))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
     void requiresCompleteAndInRangeInitialVitalsAndNonblankChecklistItems() throws Exception {
         var lector = auth("LECTOR", UUID.randomUUID());
         for (String invalid : new String[]{
@@ -129,11 +248,29 @@ class ScenarioControllerTest {
     void requiresExactlyOneExplicitResultPerFeedbackItem() throws Exception {
         var lector = auth("LECTOR", UUID.randomUUID());
         var scenarioId = createScenario(lector);
-        for (String invalid : new String[]{"[true]", "[true,null]", "[true,false,true]"}) {
+        for (String invalid : new String[]{"[true]", "[true,false,true]"}) {
             mockMvc.perform(post(SCENARIOS + "/{id}/evaluations", scenarioId).with(lector)
                             .contentType(MediaType.APPLICATION_JSON).content("{\"results\":" + invalid + "}"))
                     .andExpect(status().isBadRequest());
         }
+    }
+
+    @Test
+    void storesNeutralEvaluationResult() throws Exception {
+        var lector = auth("LECTOR", UUID.randomUUID());
+        var scenarioId = createScenario(lector);
+        var response = mockMvc.perform(post(SCENARIOS + "/{id}/evaluations", scenarioId).with(lector)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"results\":[true,null]}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.results[0]").value(true))
+                .andExpect(jsonPath("$.results[1]").value(nullValue()))
+                .andReturn().getResponse().getContentAsString();
+        var evaluationId = objectMapper.readTree(response).path("id").asString();
+
+        mockMvc.perform(get(SCENARIOS + "/{id}/evaluations/{evaluationId}", scenarioId, evaluationId).with(lector))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.results[1]").value(nullValue()));
     }
 
     @Test

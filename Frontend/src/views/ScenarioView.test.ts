@@ -49,7 +49,7 @@ describe('ScenarioView', () => {
     expect(wrapper.get('[role="status"]').text()).toContain('gepubliceerd')
   })
 
-  it('opent een opgeslagen concept en vereist minimaal één feedbackitem', async () => {
+  it('opent een opgeslagen concept en laat dit zonder feedbackitems opslaan', async () => {
     vi.mocked(scenarioService.get).mockResolvedValue(draft)
     const wrapper = mount(ScenarioView, {
       props: { scenarioId: draft.id }, global: { stubs: ['RouterLink'] },
@@ -62,8 +62,11 @@ describe('ScenarioView', () => {
     expect(wrapper.get<HTMLInputElement>('#vital-temperature').element.value).toBe('38.2')
     await wrapper.get('[aria-label^="Verwijder feedbackitem"]').trigger('click')
     await wrapper.get('form').trigger('submit')
-    expect(wrapper.get('[role="alert"]').text()).toContain('minstens één feedbackitem')
-    expect(scenarioService.save).not.toHaveBeenCalled()
+    await flushPromises()
+    expect(scenarioService.save).toHaveBeenCalledWith(
+      expect.objectContaining({ feedbackItems: [] }),
+      draft.id,
+    )
   })
 
   it('toont een gepubliceerd scenario zonder bewerk- of publicatieacties', async () => {

@@ -9,5 +9,8 @@ import java.util.UUID;
 public interface ScenarioEvaluationRepository extends JpaRepository<ScenarioEvaluation, UUID> {
     Optional<ScenarioEvaluation> findByIdAndScenario_IdAndEvaluatorId(UUID id, UUID scenarioId, UUID evaluatorId);
 
+    Optional<ScenarioEvaluation> findFirstByScenario_IdAndEvaluatorIdAndParticipant_IdOrderByEvaluatedAtDesc(
+            UUID scenarioId, UUID evaluatorId, UUID participantId);
+
     void deleteByScenario_Id(UUID scenarioId);
 }

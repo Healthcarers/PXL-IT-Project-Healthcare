@@ -4,6 +4,7 @@ import { useRouter } from "vue-router";
 import CursistPreviewCard from "../../components/lector/CursistPreviewCard.vue";
 import ConfirmModal from "../../components/ConfirmModal.vue";
 import LectorTopbar from "../../components/lector/LectorTopbar.vue";
+import FeedbackView from "./FeedbackView.vue";
 import { useRoom } from "../../composables/useRoom";
 import { useAuthStore } from "../../stores/Authstore";
 import { provideMonitorRoom } from "../../composables/useMonitorRoom";
@@ -33,8 +34,10 @@ const {
 } = useRoom();
 
 const previewCollapsed = ref(false);
+const feedbackOpen = ref(false);
 const closeRoomModalOpen = ref(false);
 const closingRoom = ref(false);
+const feedbackNotice = ref("");
 const parameters = ref<Parameters>({
   ...DEFAULT_PARAMETERS,
 });
@@ -51,6 +54,8 @@ function cancelPendingReturn() {
   returningToCreate.value = false;
   closeRoomModalOpen.value = false;
   closingRoom.value = false;
+  feedbackOpen.value = false;
+  feedbackNotice.value = "";
 }
 
 const displayRoomCode = computed(
@@ -157,6 +162,28 @@ async function handleConfirmCloseRoom() {
   }
 }
 
+async function toggleFeedbackPanel() {
+  if (feedbackOpen.value) {
+    feedbackOpen.value = false;
+    feedbackNotice.value = "";
+    return;
+  }
+
+  feedbackNotice.value = "";
+  try {
+    const roomParticipants = await loadParticipants(props.code);
+    const ownerId = currentRoom.value?.ownerId ?? authStore.person?.id;
+    if (!roomParticipants.some((participant) => participant.userId !== ownerId)) {
+      feedbackNotice.value = "Er zijn geen cursisten in deze room";
+      return;
+    }
+
+    feedbackOpen.value = true;
+  } catch {
+    if (!error.value) error.value = "De cursisten konden niet worden opgehaald.";
+  }
+}
+
 onMounted(() => {
   void initializeDashboard();
 });
@@ -182,7 +209,9 @@ onUnmounted(() => {
       :lector-name="lectorName"
       :cursist-count="cursistCount"
       :closing="closingRoom || returningToCreate"
+      :feedback-open="feedbackOpen"
       @close-room="closeRoomModalOpen = true"
+      @give-feedback="toggleFeedbackPanel"
       @request-logout="emit('request-logout')"
     />
     <main
@@ -194,6 +223,13 @@ onUnmounted(() => {
         class="rounded-xl border border-[#ae9a64]/60 bg-[#141418] px-4 py-3 text-sm text-[#e4e4e7]"
       >
         Deze room is gesloten. Je gaat over 5 seconden terug naar Room aanmaken.
+      </p>
+      <p
+        v-if="feedbackNotice"
+        role="status"
+        class="rounded-xl border border-[#ae9a64]/60 bg-[#141418] px-4 py-3 text-sm text-[#e4e4e7]"
+      >
+        {{ feedbackNotice }}
       </p>
       <div
         v-if="error"
@@ -213,16 +249,29 @@ onUnmounted(() => {
       <div
         class="grid flex-1 grid-cols-1 items-start gap-5"
         :class="
-          previewCollapsed
-            ? 'lg:grid-cols-[270px_minmax(0,1fr)]'
-            : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]'
+          feedbackOpen
+            ? 'lg:grid-cols-[minmax(360px,0.9fr)_minmax(0,1.1fr)]'
+            : previewCollapsed
+              ? 'lg:grid-cols-[270px_minmax(0,1fr)]'
+              : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]'
         "
       >
         <div class="flex flex-col gap-5">
-          <CursistPreviewCard
-            :collapsed="previewCollapsed"
-            @toggle-collapse="previewCollapsed = !previewCollapsed"
-          />
+          <div
+            data-testid="preview-feedback-slot"
+            class="h-[clamp(380px,52vh,500px)] min-h-0"
+          >
+            <FeedbackView
+              v-if="feedbackOpen"
+              :code="code"
+              embedded
+            />
+            <CursistPreviewCard
+              v-else
+              :collapsed="previewCollapsed"
+              @toggle-collapse="previewCollapsed = !previewCollapsed"
+            />
+          </div>
 
           <ScenarioPlaybackCard :code="code" :disabled="closingRoom || returningToCreate"
             @update:vitals="parameters = { ...parameters, ...$event }" />
