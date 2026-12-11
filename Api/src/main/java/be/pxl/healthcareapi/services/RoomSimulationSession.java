@@ -1,8 +1,10 @@
 package be.pxl.healthcareapi.services;
 
+import be.pxl.healthcareapi.domein.VitalsSnapshot;
+import be.pxl.healthcareapi.domein.rhythm.RhythmType;
+import be.pxl.healthcareapi.dto.RhythmInfo;
 import be.pxl.healthcareapi.dto.RoomScenarioResponse;
 import be.pxl.healthcareapi.dto.VitalsResponse;
-import be.pxl.healthcareapi.domein.VitalsSnapshot;
 
 import java.util.function.LongSupplier;
 
@@ -11,9 +13,13 @@ final class RoomSimulationSession {
     VitalsSnapshot initial;
     VitalsSnapshot vitals;
     VitalsSnapshot targetVitals;
+    RhythmType initialRhythm = RhythmType.SINUS;
+    RhythmType rhythm = RhythmType.SINUS;
     RoomScenarioResponse pendingScenario;
     VitalsSnapshot pendingInitial;
     VitalsSnapshot pendingVitals;
+    RhythmType pendingInitialRhythm = RhythmType.SINUS;
+    RhythmType pendingRhythm = RhythmType.SINUS;
     RoomSimulationService.Status status = RoomSimulationService.Status.READY;
     long elapsed;
     long startedAt;
@@ -32,15 +38,17 @@ final class RoomSimulationSession {
     }
 
     synchronized RoomSimulationService.State state(LongSupplier clock) {
-        return new RoomSimulationService.State(scenario, status, elapsedMillis(clock), VitalsResponse.from(vitals));
+        return new RoomSimulationService.State(scenario, status, elapsedMillis(clock),
+                VitalsResponse.from(vitals), RhythmInfo.from(rhythm));
     }
 
     synchronized RoomSimulationService.State lecturerState(LongSupplier clock) {
         if (pendingScenario != null) {
             return new RoomSimulationService.State(pendingScenario, RoomSimulationService.Status.READY,
-                    0, VitalsResponse.from(pendingVitals));
+                    0, VitalsResponse.from(pendingVitals), RhythmInfo.from(pendingRhythm));
         }
-        return new RoomSimulationService.State(scenario, status, elapsedMillis(clock), VitalsResponse.from(targetVitals));
+        return new RoomSimulationService.State(scenario, status, elapsedMillis(clock),
+                VitalsResponse.from(targetVitals), RhythmInfo.from(rhythm));
     }
 
     void activatePending() {
@@ -48,11 +56,15 @@ final class RoomSimulationSession {
         initial = pendingInitial;
         vitals = pendingVitals;
         targetVitals = pendingVitals;
+        initialRhythm = pendingInitialRhythm;
+        rhythm = pendingRhythm;
         status = RoomSimulationService.Status.READY;
         elapsed = 0;
         shockSequence++;
         pendingScenario = null;
         pendingInitial = null;
         pendingVitals = null;
+        pendingInitialRhythm = RhythmType.SINUS;
+        pendingRhythm = RhythmType.SINUS;
     }
 }

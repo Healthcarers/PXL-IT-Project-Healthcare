@@ -1,7 +1,7 @@
 package be.pxl.healthcareapi.domein.rhythm;
 
 public enum RhythmType {
-    SINUS(new HeartRateRange(0, 75, 200));
+    SINUS(new HeartRateRange(0, 75, 220));
 
     private final HeartRateRange heartRate;
 

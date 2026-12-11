@@ -2,6 +2,7 @@ package be.pxl.healthcareapi.services;
 
 import be.pxl.healthcareapi.domein.VitalsSnapshot;
 import be.pxl.healthcareapi.domein.rhythm.BeatTimeline;
+import be.pxl.healthcareapi.domein.rhythm.RhythmType;
 import be.pxl.healthcareapi.domein.waveforms.BeatDrivenSource;
 import be.pxl.healthcareapi.domein.waveforms.WaveformSource;
 
@@ -19,11 +20,12 @@ final class WaveformStream {
 
     void startAt(long index) { nextIndex = index; }
 
-    double nextSample(VitalsSnapshot vitals, BeatTimeline beats) {
+    double nextSample(VitalsSnapshot vitals, RhythmType rhythm, BeatTimeline beats) {
         double raw;
         if (source instanceof BeatDrivenSource driven) {
             double tMs = nextIndex * 1000.0 / source.sampleRate();
-            raw = driven.valueAt(tMs, vitals, beats);
+            beats.extendTo(tMs, vitals.heartRate(), rhythm);
+            raw = driven.valueAt(tMs, vitals, rhythm, beats);
         } else {
             double period = source.periodMs(vitals);
             cycleMs %= period;

@@ -1,7 +1,6 @@
 package be.pxl.healthcareapi.services;
 
 import be.pxl.healthcareapi.domein.VitalsSnapshot;
-import be.pxl.healthcareapi.domein.rhythm.RhythmType;
 import be.pxl.healthcareapi.dto.VitalsUpdateRequest;
 import be.pxl.healthcareapi.repositories.VitalsRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,9 +29,6 @@ public class VitalsServiceTest {
     @Mock
     VitalsRampService ramp;
 
-    @Mock
-    RhythmService rhythm;
-
     private final VitalsSnapshot current = new VitalsSnapshot(75, 98, 15, 38, 1.0, 120, 80, 36.5);
 
     /** The snapshot the ramp's update function is applied to. Tests can change it with applyUpdatesTo. */
@@ -40,9 +36,6 @@ public class VitalsServiceTest {
 
     @BeforeEach
     void setUp() {
-        // Sinus is the only rhythm for now, so its heart rate range drives validation.
-        lenient().when(rhythm.current()).thenReturn(RhythmType.SINUS);
-
         // Apply the update function to the base, the same way the real ramp does.
         lenient().when(ramp.updateTarget(any())).thenAnswer(inv -> {
             UnaryOperator<VitalsSnapshot> change = inv.getArgument(0);
@@ -51,7 +44,7 @@ public class VitalsServiceTest {
     }
 
     private VitalsService service() {
-        return new VitalsService(repository, ramp, rhythm);
+        return new VitalsService(repository, ramp);
     }
 
     private void applyUpdatesTo(VitalsSnapshot snapshot) {

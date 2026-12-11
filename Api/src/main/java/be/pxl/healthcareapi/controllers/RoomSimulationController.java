@@ -1,5 +1,7 @@
 package be.pxl.healthcareapi.controllers;
 
+import be.pxl.healthcareapi.dto.RhythmInfo;
+import be.pxl.healthcareapi.dto.RhythmRequest;
 import be.pxl.healthcareapi.dto.VitalsResponse;
 import be.pxl.healthcareapi.dto.LoadScenarioRequest;
 import be.pxl.healthcareapi.dto.SimulationControlRequest;
@@ -30,6 +32,13 @@ public class RoomSimulationController {
         return vitals == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(vitals);
     }
 
+    @GetMapping("/rhythm")
+    public ResponseEntity<RhythmInfo> rhythm(@PathVariable String code,
+                                             @AuthenticationPrincipal Jwt jwt) {
+        RhythmInfo rhythm = simulations.getRhythm(code, userId(jwt));
+        return rhythm == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(rhythm);
+    }
+
     @GetMapping("/simulation")
     public RoomSimulationService.State get(@PathVariable String code, @AuthenticationPrincipal Jwt jwt) {
         return simulations.get(code, userId(jwt));
@@ -51,6 +60,12 @@ public class RoomSimulationController {
     public RoomSimulationService.State updateVitals(@PathVariable String code, @AuthenticationPrincipal Jwt jwt,
                                                     @RequestBody VitalsUpdateRequest request) {
         return simulations.updateVitals(code, userId(jwt), request);
+    }
+
+    @PutMapping("/simulation/rhythm")
+    public RoomSimulationService.State updateRhythm(@PathVariable String code, @AuthenticationPrincipal Jwt jwt,
+                                                    @Valid @RequestBody RhythmRequest request) {
+        return simulations.updateRhythm(code, userId(jwt), request.type());
     }
 
     private static UUID userId(Jwt jwt) {

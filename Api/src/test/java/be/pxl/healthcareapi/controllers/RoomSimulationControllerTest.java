@@ -1,0 +1,124 @@
+package be.pxl.healthcareapi.controllers;
+
+import be.pxl.healthcareapi.config.SecurityConfig;
+import be.pxl.healthcareapi.domein.VitalsSnapshot;
+import be.pxl.healthcareapi.domein.rhythm.RhythmType;
+import be.pxl.healthcareapi.dto.RhythmInfo;
+import be.pxl.healthcareapi.dto.VitalsResponse;
+import be.pxl.healthcareapi.services.RoomSimulationService;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.util.UUID;
+
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest(RoomSimulationController.class)
+@Import(SecurityConfig.class)
+class RoomSimulationControllerTest {
+
+    private final UUID userId = UUID.randomUUID();
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockitoBean
+    private RoomSimulationService simulations;
+
+    @MockitoBean
+    private JwtDecoder jwtDecoder;
+
+    private JwtRequestPostProcessor lectorJwt() {
+        return jwt().jwt(token -> token.subject(userId.toString()))
+                .authorities(new SimpleGrantedAuthority("ROLE_LECTOR"));
+    }
+
+    private JwtRequestPostProcessor cursistJwt() {
+        return jwt().jwt(token -> token.subject(userId.toString()))
+                .authorities(new SimpleGrantedAuthority("ROLE_CURSIST"));
+    }
+
+    @Test
+    void getRhythmRequiresMemberRoleAndHandlesReadyVsActive() throws Exception {
+        mockMvc.perform(get("/api/rooms/ABC123/rhythm"))
+                .andExpect(status().isUnauthorized());
+
+        when(simulations.getRhythm("ABC123", userId)).thenReturn(null);
+        mockMvc.perform(get("/api/rooms/ABC123/rhythm").with(cursistJwt()))
+                .andExpect(status().isNoContent());
+
+        when(simulations.getRhythm("ABC123", userId)).thenReturn(RhythmInfo.from(RhythmType.SINUS));
+        mockMvc.perform(get("/api/rooms/ABC123/rhythm").with(cursistJwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.type").value("SINUS"))
+                .andExpect(jsonPath("$.min").value(0.0))
+                .andExpect(jsonPath("$.defaultBpm").value(75.0))
+                .andExpect(jsonPath("$.max").value(220.0));
+    }
+
+    @Test
+    void updateRhythmRequiresLectorRole() throws Exception {
+        mockMvc.perform(put("/api/rooms/ABC123/simulation/rhythm")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":\"SINUS\"}"))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(put("/api/rooms/ABC123/simulation/rhythm")
+                        .with(cursistJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":\"SINUS\"}"))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(simulations);
+    }
+
+    @Test
+    void updateRhythmRejectsMissingNullOrUnknownType() throws Exception {
+        for (String payload : new String[]{"{}", "{\"type\":null}", "{\"type\":\"UNKNOWN\"}"}) {
+            mockMvc.perform(put("/api/rooms/ABC123/simulation/rhythm")
+                            .with(lectorJwt())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(payload))
+                    .andExpect(status().isBadRequest());
+        }
+
+        verifyNoInteractions(simulations);
+    }
+
+    @Test
+    void updateRhythmDelegatesToServiceAndReturnsSimulationState() throws Exception {
+        var state = new RoomSimulationService.State(
+                null,
+                RoomSimulationService.Status.RUNNING,
+                1500L,
+                VitalsResponse.from(VitalsSnapshot.defaults()),
+                RhythmInfo.from(RhythmType.SINUS)
+        );
+        when(simulations.updateRhythm("ABC123", userId, RhythmType.SINUS)).thenReturn(state);
+
+        mockMvc.perform(put("/api/rooms/ABC123/simulation/rhythm")
+                        .with(lectorJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":\"SINUS\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rhythm.type").value("SINUS"))
+                .andExpect(jsonPath("$.rhythm.defaultBpm").value(75.0));
+
+        verify(simulations).updateRhythm("ABC123", userId, RhythmType.SINUS);
+    }
+}

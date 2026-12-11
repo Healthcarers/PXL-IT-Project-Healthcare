@@ -271,6 +271,39 @@ class HealthcareApiApplicationTests {
         mockMvc.perform(get(path).with(other)).andExpect(status().isForbidden());
         mockMvc.perform(get("/api/rooms/" + room.getCode() + "/vitals").with(other))
                 .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/rooms/" + room.getCode() + "/rhythm").with(other))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(put(path + "/rhythm").with(other)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"type\":\"SINUS\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void rhythmRouteEnforcesRoleAndValidatesPayload() throws Exception {
+        var owner = UUID.randomUUID();
+        var lector = jwt().jwt(token -> token.subject(owner.toString()))
+                .authorities(new SimpleGrantedAuthority("ROLE_LECTOR"));
+        var cursist = jwt().jwt(token -> token.subject(UUID.randomUUID().toString()))
+                .authorities(new SimpleGrantedAuthority("ROLE_CURSIST"));
+        var room = roomService.createRoom("Ritme simulatie", null, owner);
+        roomService.startRoom(room.getCode(), owner);
+        var rhythmPath = "/api/rooms/" + room.getCode() + "/simulation/rhythm";
+
+        mockMvc.perform(put(rhythmPath).with(cursist)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"type\":\"SINUS\"}"))
+                .andExpect(status().isForbidden());
+
+        for (String invalid : List.of("{}", "{\"type\":null}", "{\"type\":\"UNKNOWN\"}")) {
+            mockMvc.perform(put(rhythmPath).with(lector)
+                            .contentType(MediaType.APPLICATION_JSON).content(invalid))
+                    .andExpect(status().isBadRequest());
+        }
+
+        mockMvc.perform(put(rhythmPath).with(lector)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"type\":\"SINUS\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rhythm.type").value("SINUS"))
+                .andExpect(jsonPath("$.rhythm.defaultBpm").value(75.0));
     }
 
     @Test

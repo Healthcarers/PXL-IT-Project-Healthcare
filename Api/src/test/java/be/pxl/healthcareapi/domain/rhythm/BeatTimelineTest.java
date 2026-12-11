@@ -40,4 +40,15 @@ class BeatTimelineTest {
         long beatsAfterPause = t.beats().stream().filter(b -> b.onsetMs() >= 5_000).count();
         assertThat(beatsAfterPause).isLessThanOrEqualTo(2);
     }
+
+    @Test
+    void startAtAvoidsBackfillingHistoricalBeats() {
+        BeatTimeline t = new BeatTimeline(4, 0);
+        t.startAt(60_000);
+        t.extendTo(60_500, 60);
+
+        assertThat(t.beats()).isNotEmpty();
+        assertThat(t.beats().getFirst().onsetMs()).isEqualTo(60_000.0);
+        assertThat(t.beats()).hasSizeLessThanOrEqualTo(2);
+    }
 }

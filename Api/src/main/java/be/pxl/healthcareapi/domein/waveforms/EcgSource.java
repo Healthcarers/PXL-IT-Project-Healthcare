@@ -3,6 +3,7 @@ package be.pxl.healthcareapi.domein.waveforms;
 import be.pxl.healthcareapi.domein.VitalsSnapshot;
 import be.pxl.healthcareapi.domein.rhythm.Beat;
 import be.pxl.healthcareapi.domein.rhythm.BeatTimeline;
+import be.pxl.healthcareapi.domein.rhythm.RhythmType;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -23,7 +24,7 @@ public class EcgSource implements BeatDrivenSource {
     }
 
     @Override
-    public double valueAt(double tMs, VitalsSnapshot v, BeatTimeline beats) {
+    public double valueAt(double tMs, VitalsSnapshot v, RhythmType rhythm, BeatTimeline beats) {
         if (v.heartRate() <= 0) return 0;
 
         double sum = 0;

@@ -27,23 +27,33 @@ public final class BeatTimeline {
         this.jitterFraction = jitterFraction;
     }
 
+    public void startAt(double tMs) {
+        beats.clear();
+        nextOnsetMs = tMs;
+    }
+
     /**
      * Generates beats up to tMs + LOOKAHEAD_MS. At heart rate 0 no beats are added,
      * and the next onset is moved to the present, so a resumed rhythm starts cleanly
      * instead of catching up on the paused time.
      */
     public void extendTo(double tMs, double heartRate) {
+        extendTo(tMs, heartRate, RhythmType.SINUS);
+    }
+
+    public void extendTo(double tMs, double heartRate, RhythmType rhythm) {
         double horizon = tMs + LOOKAHEAD_MS;
 
         if (heartRate <= 0) {
             nextOnsetMs = Math.max(nextOnsetMs, horizon);
+            beats.removeIf(b -> b.onsetMs() < tMs - KEEP_MS);
             return;
         }
 
         double rr = 60000.0 / heartRate;
         while (nextOnsetMs <= horizon) {
             beats.add(new Beat(nextOnsetMs, rr));
-            nextOnsetMs += rr * (1 + jitterFraction * (2 * random.nextDouble()));
+            nextOnsetMs += rr * (1 + jitterFraction * (2 * random.nextDouble() - 1));
         }
         beats.removeIf(b -> b.onsetMs() < tMs - KEEP_MS);
     }
