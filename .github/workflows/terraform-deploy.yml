@@ -119,8 +119,14 @@ jobs:
         run: |
           WEB_URL="$(terraform output -raw web_url)"
           DASHBOARD_URL="$(terraform output -raw dashboard_url)"
+          DASHBOARD_LOAD_URL="$(terraform output -raw dashboard_load_scaling_url)"
+          DASHBOARD_AVAILABILITY_URL="$(terraform output -raw dashboard_availability_security_url)"
+          DASHBOARD_COMPUTE_URL="$(terraform output -raw dashboard_compute_database_url)"
           echo "WEB_URL=$WEB_URL" >> $GITHUB_ENV
           echo "DASHBOARD_URL=$DASHBOARD_URL" >> $GITHUB_ENV
+          echo "DASHBOARD_LOAD_URL=$DASHBOARD_LOAD_URL" >> $GITHUB_ENV
+          echo "DASHBOARD_AVAILABILITY_URL=$DASHBOARD_AVAILABILITY_URL" >> $GITHUB_ENV
+          echo "DASHBOARD_COMPUTE_URL=$DASHBOARD_COMPUTE_URL" >> $GITHUB_ENV
           echo "web_url=$WEB_URL" >> $GITHUB_OUTPUT
           echo "dashboard_url=$DASHBOARD_URL" >> $GITHUB_OUTPUT
           echo "API_URL=$(terraform output -raw api_url)" >> $GITHUB_ENV
@@ -236,7 +242,9 @@ jobs:
           echo "- **Permanent Shortcut URL (GitHub Pages):** https://healthcarers.github.io/PXL-IT-Project-Healthcare/" >> $GITHUB_STEP_SUMMARY
           echo "- **Direct Azure Web App URL:** $WEB_URL" >> $GITHUB_STEP_SUMMARY
           echo "- **Web Container Image:** \`${{ env.WEB_IMAGE }}\`" >> $GITHUB_STEP_SUMMARY
-          echo "- **Azure Monitoring Dashboard:** $DASHBOARD_URL" >> $GITHUB_STEP_SUMMARY
+          echo "- **Dashboard 1 (Load Testing, Scaling & Load Balancing):** $DASHBOARD_LOAD_URL" >> $GITHUB_STEP_SUMMARY
+          echo "- **Dashboard 2 (Availability, Security & Incidents):** $DASHBOARD_AVAILABILITY_URL" >> $GITHUB_STEP_SUMMARY
+          echo "- **Dashboard 3 (Compute & Database Resources):** $DASHBOARD_COMPUTE_URL" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "#### ⚙️ Internal API Container App:" >> $GITHUB_STEP_SUMMARY
           echo "- **Internal API URL:** \`$API_URL\`" >> $GITHUB_STEP_SUMMARY

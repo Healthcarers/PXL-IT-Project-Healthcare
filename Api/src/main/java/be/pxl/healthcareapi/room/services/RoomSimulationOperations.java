@@ -1,0 +1,28 @@
+package be.pxl.healthcareapi.room.services;
+
+import be.pxl.healthcareapi.vitals.domein.VitalsSnapshot;
+import be.pxl.healthcareapi.vitals.dto.VitalsResponse;
+import be.pxl.healthcareapi.vitals.dto.VitalsUpdateRequest;
+
+import java.util.Map;
+import java.util.UUID;
+
+public interface RoomSimulationOperations {
+    RoomSimulationService.State get(String code, UUID userId);
+
+    VitalsResponse getVitals(String code, UUID userId);
+
+    RoomSimulationService.State load(String code, UUID userId, UUID scenarioId);
+
+    RoomSimulationService.State control(String code, UUID userId, RoomSimulationService.Action action);
+
+    RoomSimulationService.State updateVitals(String code, UUID userId, VitalsUpdateRequest update);
+
+    Map<String, VitalsSnapshot> streamingSnapshots();
+
+    void endAfterCommit(String code);
+
+    RoomSimulationService.ShockFlatlineResult startShockFlatline(String code, UUID userId);
+
+    void finishShockRecovery(String roomCode, long expectedSequence, VitalsSnapshot target);
+}

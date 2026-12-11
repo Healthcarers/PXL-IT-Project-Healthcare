@@ -59,7 +59,7 @@ jobs:
             terraform destroy -auto-approve -input=false
           else
             terraform destroy -auto-approve -input=false \
-              -target="azurerm_portal_dashboard.monitoring" \
+              -target="azurerm_portal_dashboard.dashboards" \
               -target="azurerm_monitor_metric_alert.availability_failed" \
               -target="azurerm_monitor_metric_alert.alerts" \
               -target="azurerm_application_insights_standard_web_test.api_availability" \
