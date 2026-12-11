@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import { useVitals } from "../../vitals/composable/useVitals";
 import { useChannelActive } from "../../../websocket/useChannelActive.ts";
+import { formatWholeVital } from "../../vitals/composable/formatMonitorVital.ts";
 import MonitorCard from "./MonitorCard.vue";
 
 const props = withDefaults(
@@ -42,7 +43,7 @@ function handleToggle() {
           { 'opacity-[0.35]': !isActive },
         ]"
       >
-        {{ !isActive ? "--" : (vitals?.heartRate ?? "--") }}
+        {{ !isActive ? "--" : formatWholeVital(vitals?.heartRate) }}
       </span>
     </div>
   </MonitorCard>
