@@ -129,6 +129,7 @@ public class RoomSimulationService implements RoomSimulationOperations {
             if (update.heartRate() != null) {
                 session.shockSequence++;
                 session.pendingShockRecoveryHeartRate = null;
+                session.shockRecoveryTargetHeartRate = null;
             }
             if (session.status == Status.READY) {
                 session.vitals = updated;
@@ -298,6 +299,10 @@ public class RoomSimulationService implements RoomSimulationOperations {
                     session.vitals = after;
                     publishVitals(code, session);
                 }
+                if (session.shockRecoveryTargetHeartRate != null
+                        && Double.compare(session.vitals.heartRate(), session.targetVitals.heartRate()) == 0) {
+                    session.shockRecoveryTargetHeartRate = null;
+                }
             }
         });
     }
@@ -308,6 +313,7 @@ public class RoomSimulationService implements RoomSimulationOperations {
         session.elapsed = 0;
         session.shockSequence++;
         session.pendingShockRecoveryHeartRate = null;
+        session.shockRecoveryTargetHeartRate = null;
     }
 
     @Transactional(readOnly = true)
@@ -322,9 +328,8 @@ public class RoomSimulationService implements RoomSimulationOperations {
             }
             session.shockSequence++;
             VitalsSnapshot current = session.vitals;
-            double preShockHeartRate = session.pendingShockRecoveryHeartRate != null
-                    ? session.pendingShockRecoveryHeartRate
-                    : current.heartRate();
+            double preShockHeartRate = resolvePreShockHeartRate(session, current);
+            session.shockRecoveryTargetHeartRate = null;
             session.pendingShockRecoveryHeartRate = preShockHeartRate;
             VitalsSnapshot flatline = current.withHeartRate(0.0);
             session.vitals = flatline;
@@ -332,6 +337,16 @@ public class RoomSimulationService implements RoomSimulationOperations {
             publish(room.getCode(), session);
             return new ShockFlatlineResult(room.getCode(), session.shockSequence, flatline, preShockHeartRate);
         }
+    }
+
+    private static double resolvePreShockHeartRate(RoomSimulationSession session, VitalsSnapshot current) {
+        if (session.pendingShockRecoveryHeartRate != null) {
+            return session.pendingShockRecoveryHeartRate;
+        }
+        if (session.shockRecoveryTargetHeartRate != null) {
+            return session.shockRecoveryTargetHeartRate;
+        }
+        return current.heartRate();
     }
 
     @Override
@@ -346,8 +361,11 @@ public class RoomSimulationService implements RoomSimulationOperations {
                 return;
             }
             session.pendingShockRecoveryHeartRate = null;
-            session.vitals = session.vitals.withHeartRate(recoveredHeartRate);
             session.targetVitals = session.targetVitals.withHeartRate(recoveredHeartRate);
+            session.shockRecoveryTargetHeartRate =
+                    Double.compare(session.vitals.heartRate(), recoveredHeartRate) != 0
+                            ? recoveredHeartRate
+                            : null;
             publish(normalizedCode, session);
         }
     }

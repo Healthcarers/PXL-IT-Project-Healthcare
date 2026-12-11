@@ -19,6 +19,7 @@ final class RoomSimulationSession {
     long startedAt;
     long shockSequence;
     Double pendingShockRecoveryHeartRate;
+    Double shockRecoveryTargetHeartRate;
 
     RoomSimulationSession(RoomScenarioResponse scenario, VitalsSnapshot initial) {
         this.scenario = scenario;
@@ -53,6 +54,7 @@ final class RoomSimulationSession {
         elapsed = 0;
         shockSequence++;
         pendingShockRecoveryHeartRate = null;
+        shockRecoveryTargetHeartRate = null;
         pendingScenario = null;
         pendingInitial = null;
         pendingVitals = null;

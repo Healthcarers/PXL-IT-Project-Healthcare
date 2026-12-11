@@ -223,22 +223,44 @@ class RoomSimulationServiceTest {
         service.finishShockRecovery("ABC123", shock.shockSequence() - 1, shock.preShockHeartRate());
         assertThat(service.streamingSnapshots().get("ABC123").heartRate()).isZero();
 
-        // Lector past SpO2 aan tijdens de 2s flatline: recovery blijft behouden en past enkel HF terug aan
+        // Lector past SpO2 aan tijdens de 2s flatline: recovery blijft behouden en zet alleen ramp-doel van HF terug
         service.updateVitals("ABC123", owner, new VitalsUpdateRequest(
                 null, 82.0, null, null, null, null, null, null));
         service.finishShockRecovery("ABC123", shock.shockSequence(), shock.preShockHeartRate());
-        assertThat(service.streamingSnapshots().get("ABC123").heartRate()).isEqualTo(148.0);
-        assertThat(service.streamingSnapshots().get("ABC123").temperature()).isEqualTo(38.4);
-        verify(messaging).convertAndSend("/topic/rooms/ABC123/vitals",
-                VitalsResponse.from(service.streamingSnapshots().get("ABC123")));
+        // Na 2s geen instant sprong naar 148, maar ramping terug omhoog
+        assertThat(service.streamingSnapshots().get("ABC123").heartRate()).isZero();
+        assertThat(service.get("ABC123", owner).vitals().heartRate()).isEqualTo(148.0);
+        service.rampTick();
+        assertThat(service.streamingSnapshots().get("ABC123").heartRate()).isEqualTo(0.5);
+        for (int i = 0; i < 40; i++) {
+            service.rampTick();
+        }
+        assertThat(service.streamingSnapshots().get("ABC123").heartRate()).isEqualTo(20.5);
 
-        // Consecutieve tweede schok tijdens flatline behoudt de oorspronkelijke pre-schok HF
+        // Nieuwe schok terwijl herstel nog aan het omhoog-rampen is (op 20.5 bpm) onthoudt 148.0 bpm als doel
+        var midRampShock = service.startShockFlatline("ABC123", learner);
+        assertThat(midRampShock.preShockHeartRate()).isEqualTo(148.0);
+        service.finishShockRecovery("ABC123", midRampShock.shockSequence(), midRampShock.preShockHeartRate());
+        assertThat(service.streamingSnapshots().get("ABC123").heartRate()).isZero();
+        for (int i = 0; i < 300; i++) {
+            service.rampTick();
+        }
+        assertThat(service.streamingSnapshots().get("ABC123").heartRate()).isEqualTo(148.0);
+        assertThat(service.streamingSnapshots().get("ABC123").spo2()).isEqualTo(82.0);
+        assertThat(service.streamingSnapshots().get("ABC123").temperature()).isEqualTo(38.4);
+
+        // Consecutieve tweede schok tijdens flatline behoudt de oorspronkelijke pre-schok HF en rampt terug
         var firstRapidShock = service.startShockFlatline("ABC123", learner);
         var secondRapidShock = service.startShockFlatline("ABC123", learner);
         assertThat(secondRapidShock.preShockHeartRate()).isEqualTo(148.0);
         service.finishShockRecovery("ABC123", firstRapidShock.shockSequence(), firstRapidShock.preShockHeartRate());
         assertThat(service.streamingSnapshots().get("ABC123").heartRate()).isZero();
+        assertThat(service.get("ABC123", owner).vitals().heartRate()).isZero();
         service.finishShockRecovery("ABC123", secondRapidShock.shockSequence(), secondRapidShock.preShockHeartRate());
+        assertThat(service.streamingSnapshots().get("ABC123").heartRate()).isZero();
+        for (int i = 0; i < 300; i++) {
+            service.rampTick();
+        }
         assertThat(service.streamingSnapshots().get("ABC123").heartRate()).isEqualTo(148.0);
 
         // Restart verhoogt shockSequence zodat een eerdere timer geen effect meer heeft
@@ -253,6 +275,26 @@ class RoomSimulationServiceTest {
                 105.0, null, null, null, null, null, null, null));
         service.finishShockRecovery("ABC123", thirdShock.shockSequence(), thirdShock.preShockHeartRate());
         assertThat(service.get("ABC123", owner).vitals().heartRate()).isEqualTo(105.0);
+
+        // Lector-update tijdens recovery-ramping heft het bewaarde hersteldoel (105.0) op
+        for (int i = 0; i < 210; i++) {
+            service.rampTick();
+        }
+        assertThat(service.streamingSnapshots().get("ABC123").heartRate()).isEqualTo(105.0);
+        var fourthShock = service.startShockFlatline("ABC123", learner);
+        service.finishShockRecovery("ABC123", fourthShock.shockSequence(), fourthShock.preShockHeartRate());
+        for (int i = 0; i < 20; i++) {
+            service.rampTick();
+        }
+        assertThat(service.streamingSnapshots().get("ABC123").heartRate()).isEqualTo(10.0);
+        service.updateVitals("ABC123", owner, new VitalsUpdateRequest(
+                90.0, null, null, null, null, null, null, null));
+        for (int i = 0; i < 20; i++) {
+            service.rampTick();
+        }
+        assertThat(service.streamingSnapshots().get("ABC123").heartRate()).isEqualTo(20.0);
+        var fifthShock = service.startShockFlatline("ABC123", learner);
+        assertThat(fifthShock.preShockHeartRate()).isEqualTo(20.0);
     }
 
     private Room room(String code, Scenario scenario) {

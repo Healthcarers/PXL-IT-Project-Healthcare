@@ -44,12 +44,57 @@ class VitalsRampServiceTest {
         assertThat(repo.current().spo2()).isEqualTo(89.2);
         verify(messaging).convertAndSend(eq("/topic/vitals"), any(Object.class));
 
-        VitalsSnapshot restored = ramp.finishShockRecovery(shock.heartRateGeneration(), shock.previousHeartRate());
-        assertThat(restored).isNotNull();
-        assertThat(restored.heartRate()).isEqualTo(142);
-        assertThat(restored.spo2()).isEqualTo(89.2);
+        VitalsSnapshot restoredTarget = ramp.finishShockRecovery(shock.heartRateGeneration(), shock.previousHeartRate());
+        assertThat(restoredTarget).isNotNull();
+        // Direct na flatline blijft de actuele hartslag nog 0 en start de ramp opnieuw vanaf 0
+        assertThat(repo.current().heartRate()).isZero();
+        assertThat(repo.current().spo2()).isEqualTo(89.2);
+        assertThat(restoredTarget.heartRate()).isEqualTo(142);
         assertThat(ramp.target().heartRate()).isEqualTo(142);
         assertThat(ramp.target().spo2()).isEqualTo(94);
+
+        ramp.tick();
+        assertThat(repo.current().heartRate()).isEqualTo(0.5);
+        for (int i = 0; i < 19; i++) {
+            ramp.tick();
+        }
+        assertThat(repo.current().heartRate()).isEqualTo(10.0);
+
+        // Tweede schok midden in het herstel-rampen (op 10 bpm) bewaart 142 bpm als hersteldoel
+        var midRampShock = ramp.startShockFlatline();
+        assertThat(midRampShock.previousHeartRate()).isEqualTo(142);
+        ramp.finishShockRecovery(midRampShock.heartRateGeneration(), midRampShock.previousHeartRate());
+        for (int i = 0; i < 300; i++) {
+            ramp.tick();
+        }
+        assertThat(repo.current().heartRate()).isEqualTo(142);
+        assertThat(repo.current().spo2()).isEqualTo(94);
+    }
+
+    @Test
+    void manualHeartRateUpdateDuringRecoveryRampClearsSavedRecoveryTarget() {
+        VitalsRepository repo = new VitalsRepository();
+        VitalsRampService ramp = new VitalsRampService(repo, messaging);
+        VitalsSnapshot preShock = new VitalsSnapshot(140, 98, 15, 38, 1.0, 120, 80, 36.5);
+        repo.update(ignored -> preShock);
+        ramp.setTarget(preShock);
+
+        var shock = ramp.startShockFlatline();
+        ramp.finishShockRecovery(shock.heartRateGeneration(), shock.previousHeartRate());
+        for (int i = 0; i < 20; i++) {
+            ramp.tick();
+        }
+        assertThat(repo.current().heartRate()).isEqualTo(10.0);
+
+        // Handmatige HF-update door gebruiker heft bewaard hersteldoel (140) op
+        ramp.setTarget(new VitalsSnapshot(80, 98, 15, 38, 1.0, 120, 80, 36.5));
+        for (int i = 0; i < 20; i++) {
+            ramp.tick();
+        }
+        assertThat(repo.current().heartRate()).isEqualTo(20.0);
+
+        var nextShock = ramp.startShockFlatline();
+        assertThat(nextShock.previousHeartRate()).isEqualTo(20.0);
     }
 
     @Test
