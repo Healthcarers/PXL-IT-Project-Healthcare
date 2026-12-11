@@ -482,23 +482,23 @@ function retryLoadEvaluation() {
           >
             <button
               type="button"
-              :aria-label="`Niet behaald: ${item}`"
-              title="Niet behaald"
-              :aria-pressed="results[index] === false"
+              :aria-label="`Behaald: ${item}`"
+              title="Behaald"
+              :aria-pressed="results[index] === true"
               :disabled="evaluationLoading || !!evaluationError || addingFeedbackItem"
               class="px-3 py-2 text-xs font-semibold transition-colors"
               :class="
                 embedded
-                  ? results[index] === false
-                    ? 'bg-rose-400 text-black'
+                  ? results[index] === true
+                    ? 'bg-emerald-400 text-black'
                     : 'bg-[#27272a] text-white'
-                  : results[index] === false
+                  : results[index] === true
                     ? 'bg-black text-white'
                     : 'bg-white text-black'
               "
-              @click="setResult(index, false)"
+              @click="setResult(index, true)"
             >
-              <span aria-hidden="true">×</span>
+              <span aria-hidden="true">✓</span>
             </button>
             <button
               type="button"
@@ -519,28 +519,28 @@ function retryLoadEvaluation() {
               ]"
               @click="setResult(index, null)"
             >
-              <span aria-hidden="true">/</span>
+              <span aria-hidden="true">-</span>
             </button>
             <button
               type="button"
-              :aria-label="`Behaald: ${item}`"
-              title="Behaald"
-              :aria-pressed="results[index] === true"
+              :aria-label="`Niet behaald: ${item}`"
+              title="Niet behaald"
+              :aria-pressed="results[index] === false"
               :disabled="evaluationLoading || !!evaluationError || addingFeedbackItem"
               class="border-l px-3 py-2 text-xs font-semibold transition-colors"
               :class="[
                 embedded ? 'border-white/25' : 'border-black',
                 embedded
-                  ? results[index] === true
-                    ? 'bg-emerald-400 text-black'
+                  ? results[index] === false
+                    ? 'bg-rose-400 text-black'
                     : 'bg-[#27272a] text-white'
-                  : results[index] === true
+                  : results[index] === false
                     ? 'bg-black text-white'
                     : 'bg-white text-black',
               ]"
-              @click="setResult(index, true)"
+              @click="setResult(index, false)"
             >
-              <span aria-hidden="true">✓</span>
+              <span aria-hidden="true">×</span>
             </button>
           </div>
         </div>

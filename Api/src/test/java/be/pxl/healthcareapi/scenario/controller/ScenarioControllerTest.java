@@ -411,6 +411,10 @@ class ScenarioControllerTest {
                         .with(auth("CURSIST", UUID.randomUUID()))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"results\":[true]}"))
                 .andExpect(status().isForbidden());
+        mockMvc.perform(post(SCENARIOS + "/{id}/feedback-items", UUID.randomUUID())
+                        .with(auth("CURSIST", UUID.randomUUID()))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"item\":\"Extra item\"}"))
+                .andExpect(status().isForbidden());
         mockMvc.perform(put(SCENARIOS + "/{id}", UUID.randomUUID())
                         .with(auth("CURSIST", UUID.randomUUID()))
                         .contentType(MediaType.APPLICATION_JSON).content(SCENARIO))

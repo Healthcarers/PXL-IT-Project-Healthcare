@@ -172,6 +172,15 @@ describe("FeedbackView.vue", () => {
     expect(wrapper.text()).toContain("Feedback geven");
     expect(wrapper.text()).toContain("Ventikelfibrillatie na collaps");
     expect(wrapper.text()).toContain("Juiste ritme herkend");
+    const feedbackChoices = wrapper
+      .findAll("button")
+      .filter((button) => button.attributes("aria-label")?.includes("Juiste ritme herkend"));
+    expect(feedbackChoices.map((button) => button.attributes("aria-label"))).toEqual([
+      "Behaald: Juiste ritme herkend",
+      "Neutraal: Juiste ritme herkend",
+      "Niet behaald: Juiste ritme herkend",
+    ]);
+    expect(feedbackChoices.map((button) => button.text())).toEqual(["✓", "-", "×"]);
     expect(
       wrapper.get<HTMLSelectElement>('[aria-label="Cursist"]').element.value,
     ).toBe("participant-2");
