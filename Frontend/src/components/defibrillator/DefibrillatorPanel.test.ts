@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as defibAudio from '../../services/defibAudio.ts'
 import { defibrillatorService } from '../../services/defibrillatorService.ts'
-import { CHARGE_DURATION_MS, useDefibStore } from '../../stores/defibStore.ts'
+import { AUTO_DISCHARGE_MS, CHARGE_DURATION_MS, useDefibStore } from '../../stores/defibStore.ts'
 import DefibrillatorPanel from './DefibrillatorPanel.vue'
 
 describe('DefibrillatorPanel.vue', () => {
@@ -119,5 +119,22 @@ describe('DefibrillatorPanel.vue', () => {
 
     expect(wrapper.get('[data-testid="shock-error"]').text()).toBe('Schok mislukt')
     expect(shockBtn.attributes('disabled')).toBeUndefined()
+  })
+
+  it('automatically discharges the UI back to idle after 2 minutes', async () => {
+    vi.useFakeTimers()
+    const wrapper = mount(DefibrillatorPanel)
+    const chargeBtn = wrapper.get('[data-testid="charge-button"]')
+    const shockBtn = wrapper.get('[data-testid="shock-button"]')
+
+    await chargeBtn.trigger('click')
+    await vi.advanceTimersByTimeAsync(CHARGE_DURATION_MS)
+    expect(wrapper.get('[data-testid="charge-status"]').text()).toBe('Status: geladen (150 J)')
+    expect(shockBtn.attributes('disabled')).toBeUndefined()
+
+    await vi.advanceTimersByTimeAsync(AUTO_DISCHARGE_MS)
+    expect(wrapper.get('[data-testid="charge-status"]').text()).toBe('Status: niet geladen')
+    expect(shockBtn.attributes('disabled')).toBeDefined()
+    expect(chargeBtn.attributes('disabled')).toBeUndefined()
   })
 })

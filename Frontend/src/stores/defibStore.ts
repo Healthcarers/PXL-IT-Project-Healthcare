@@ -10,6 +10,7 @@ export const DEFIB_ENERGY_STEP = 10
 export const DEFAULT_DEFIB_ENERGY = 150
 export const CHARGE_DURATION_MS = 2200
 export const CHARGE_TICK_MS = 50
+export const AUTO_DISCHARGE_MS = 120_000
 
 export type DefibChargeStatus = 'idle' | 'charging' | 'charged'
 
@@ -31,7 +32,9 @@ export const useDefibStore = defineStore('defib', () => {
   const shockError = ref<string | null>(null)
 
   let chargeTimer: ReturnType<typeof setInterval> | null = null
+  let autoDischargeTimer: ReturnType<typeof setTimeout> | null = null
   let chargeStartMs = 0
+  let chargedAtMs = 0
 
   const hasSelectedEnergy = computed(
     () => selectedEnergy.value !== null && Number.isFinite(selectedEnergy.value)
@@ -56,13 +59,37 @@ export const useDefibStore = defineStore('defib', () => {
     }
   }
 
-  /** Cancels any active charge or clears an existing charge state and stops the charge tone. */
-  function cancelCharge() {
+  function clearAutoDischargeTimer() {
+    if (autoDischargeTimer !== null) {
+      clearTimeout(autoDischargeTimer)
+      autoDischargeTimer = null
+    }
+  }
+
+  function resetChargeState() {
     clearChargeTimer()
+    clearAutoDischargeTimer()
     stopChargeSound()
     chargeStatus.value = 'idle'
     chargeProgress.value = 0
     chargedEnergy.value = null
+    chargedAtMs = 0
+  }
+
+  function scheduleAutoDischarge(delayMs = AUTO_DISCHARGE_MS) {
+    clearAutoDischargeTimer()
+    autoDischargeTimer = setTimeout(() => {
+      autoDischargeTimer = null
+      if (chargeStatus.value !== 'charged' || isShocking.value) {
+        return
+      }
+      cancelCharge()
+    }, Math.max(0, delayMs))
+  }
+
+  /** Cancels any active charge or clears an existing charge state and stops the charge tone. */
+  function cancelCharge() {
+    resetChargeState()
     shockError.value = null
   }
 
@@ -110,11 +137,13 @@ export const useDefibStore = defineStore('defib', () => {
     }
 
     clearChargeTimer()
+    clearAutoDischargeTimer()
     const targetEnergy = selectedEnergy.value
     shockError.value = null
     chargeStatus.value = 'charging'
     chargeProgress.value = 0
     chargedEnergy.value = null
+    chargedAtMs = 0
     chargeStartMs = Date.now()
 
     startChargeSound(CHARGE_DURATION_MS)
@@ -129,6 +158,8 @@ export const useDefibStore = defineStore('defib', () => {
         chargeProgress.value = 100
         chargeStatus.value = 'charged'
         chargedEnergy.value = targetEnergy
+        chargedAtMs = Date.now()
+        scheduleAutoDischarge(AUTO_DISCHARGE_MS)
       }
     }, CHARGE_TICK_MS)
 
@@ -170,6 +201,7 @@ export const useDefibStore = defineStore('defib', () => {
     }
 
     const energyJoules = chargedEnergy.value
+    clearAutoDischargeTimer()
     isShocking.value = true
     shockError.value = null
 
@@ -179,6 +211,12 @@ export const useDefibStore = defineStore('defib', () => {
       return true
     } catch (err: unknown) {
       shockError.value = extractErrorMessage(err)
+      const remaining = AUTO_DISCHARGE_MS - (Date.now() - chargedAtMs)
+      if (remaining > 0) {
+        scheduleAutoDischarge(remaining)
+      } else {
+        resetChargeState()
+      }
       return false
     } finally {
       isShocking.value = false

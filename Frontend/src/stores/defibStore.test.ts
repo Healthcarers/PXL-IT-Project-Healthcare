@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as defibAudio from '../services/defibAudio.ts'
 import { defibrillatorService } from '../services/defibrillatorService.ts'
 import {
+  AUTO_DISCHARGE_MS,
   CHARGE_DURATION_MS,
   DEFAULT_DEFIB_ENERGY,
   DEFIB_ENERGY_STEP,
@@ -237,5 +238,65 @@ describe('defibStore', () => {
     await shockPromise
     expect(store.isShocking).toBe(false)
     expect(store.isCharged).toBe(false)
+  })
+
+  it('automatically discharges after 2 minutes when charged without delivering a shock', () => {
+    vi.useFakeTimers()
+    const stopSoundSpy = vi.spyOn(defibAudio, 'stopChargeSound')
+    const store = useDefibStore()
+
+    expect(AUTO_DISCHARGE_MS).toBe(120_000)
+    store.startCharge()
+    vi.advanceTimersByTime(CHARGE_DURATION_MS)
+    expect(store.isCharged).toBe(true)
+    expect(store.chargedEnergy).toBe(150)
+
+    vi.advanceTimersByTime(AUTO_DISCHARGE_MS - 1)
+    expect(store.isCharged).toBe(true)
+    expect(store.canShock).toBe(true)
+
+    vi.advanceTimersByTime(1)
+    expect(store.chargeStatus).toBe('idle')
+    expect(store.isCharged).toBe(false)
+    expect(store.canShock).toBe(false)
+    expect(store.chargedEnergy).toBeNull()
+    expect(store.chargeProgress).toBe(0)
+    expect(store.canCharge).toBe(true)
+    expect(stopSoundSpy).toHaveBeenCalled()
+  })
+
+  it('resets the 2-minute auto-discharge timer when cancelling or recharging and handles late shock failure', async () => {
+    vi.useFakeTimers()
+    const store = useDefibStore()
+
+    store.startCharge()
+    vi.advanceTimersByTime(CHARGE_DURATION_MS)
+    vi.advanceTimersByTime(90_000)
+
+    // Changing energy discharges and clears old timeout; recharging gets a fresh full 2 minutes
+    store.setEnergy(200)
+    expect(store.chargeStatus).toBe('idle')
+    store.startCharge()
+    vi.advanceTimersByTime(CHARGE_DURATION_MS)
+    vi.advanceTimersByTime(60_000)
+    expect(store.isCharged).toBe(true)
+
+    // Shock initiated before timeout that fails after timeout discharges while preserving error
+    let rejectShock!: (err: Error) => void
+    vi.spyOn(defibrillatorService, 'deliverShock').mockImplementation(
+      () => new Promise((_, reject) => {
+        rejectShock = reject
+      })
+    )
+    const pendingShock = store.deliverShock('ABC123')
+    vi.advanceTimersByTime(65_000)
+    expect(store.isShocking).toBe(true)
+    expect(store.isCharged).toBe(true)
+
+    rejectShock(new Error('Time-out tijdens schok'))
+    expect(await pendingShock).toBe(false)
+    expect(store.chargeStatus).toBe('idle')
+    expect(store.chargedEnergy).toBeNull()
+    expect(store.shockError).toBe('Time-out tijdens schok')
   })
 })
