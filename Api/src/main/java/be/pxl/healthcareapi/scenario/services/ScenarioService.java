@@ -4,6 +4,11 @@ import be.pxl.healthcareapi.scenario.domein.Scenario;
 import be.pxl.healthcareapi.scenario.domein.ScenarioEvaluation;
 import be.pxl.healthcareapi.scenario.domein.ScenarioStatus;
 import be.pxl.healthcareapi.scenario.dto.ScenarioDto;
+import be.pxl.healthcareapi.room.domein.Room;
+import be.pxl.healthcareapi.room.domein.RoomParticipant;
+import be.pxl.healthcareapi.room.domein.RoomStatus;
+import be.pxl.healthcareapi.room.repository.RoomParticipantRepository;
+import be.pxl.healthcareapi.room.repository.RoomRepository;
 import be.pxl.healthcareapi.vitals.dto.VitalsResponse;
 import be.pxl.healthcareapi.exception.BadRequestException;
 import be.pxl.healthcareapi.exception.NotFoundException;
@@ -15,12 +20,12 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.ArrayList;
-import java.util.Collections;
 
 @Service
 @Transactional(readOnly = true)

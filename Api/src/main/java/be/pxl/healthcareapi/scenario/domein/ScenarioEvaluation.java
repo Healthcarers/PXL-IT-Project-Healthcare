@@ -1,5 +1,6 @@
 package be.pxl.healthcareapi.scenario.domein;
 
+import be.pxl.healthcareapi.room.domein.RoomParticipant;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
