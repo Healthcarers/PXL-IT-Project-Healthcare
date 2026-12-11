@@ -25,9 +25,8 @@ import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Verwerkt defibrillatorschokken voor zowel room-simulaties als de globale monitor:
- * zet de hartslag direct op 0 (flatline) en zet na 2 seconden het ramp-doel terug op de
- * hartfrequentie van vóór de schok zodat het ritme geleidelijk herstelt, met behoud van
- * overige vitale parameters.
+ * zet de hartslag direct op 0 (flatline) en herstelt na 2 seconden direct terug naar de
+ * hartfrequentie van vóór de schok, met behoud van overige vitale parameters.
  */
 @Service
 public class DefibrillatorService {
@@ -175,7 +174,10 @@ public class DefibrillatorService {
             if (globalShockSequence.get() != sequence) {
                 return;
             }
-            vitalsRampService.finishShockRecovery(heartRateGeneration, recoveredHeartRate);
+            VitalsSnapshot restored = vitalsRampService.finishShockRecovery(heartRateGeneration, recoveredHeartRate);
+            if (restored != null) {
+                broadcastGlobal(restored);
+            }
         }
     }
 

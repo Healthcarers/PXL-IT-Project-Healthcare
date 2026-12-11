@@ -30,7 +30,6 @@ public class VitalsRampService {
     private long heartRateGeneration = 0;
     private Long pendingShockGeneration = null;
     private Double pendingShockHeartRate = null;
-    private Double recoveryTargetHeartRate = null;
 
     public VitalsRampService(VitalsRepository repository, SimpMessagingTemplate messaging) {
         this.repository = repository;
@@ -48,38 +47,28 @@ public class VitalsRampService {
             heartRateGeneration++;
             pendingShockGeneration = null;
             pendingShockHeartRate = null;
-            recoveryTargetHeartRate = null;
         }
     }
 
     public synchronized ShockResult startShockFlatline() {
         VitalsSnapshot current = repository.current();
-        double previousHeartRate = resolvePreShockHeartRate(current);
+        double previousHeartRate = (pendingShockGeneration != null
+                && pendingShockGeneration == heartRateGeneration
+                && pendingShockHeartRate != null)
+                ? pendingShockHeartRate
+                : (current != null ? current.heartRate() : VitalsSnapshot.defaults().heartRate());
         heartRateGeneration++;
         pendingShockGeneration = heartRateGeneration;
         pendingShockHeartRate = previousHeartRate;
-        recoveryTargetHeartRate = null;
         VitalsSnapshot flatline = repository.update(existing ->
                 (existing != null ? existing : VitalsSnapshot.defaults()).withHeartRate(0.0));
         target.updateAndGet(goal -> (goal != null ? goal : flatline).withHeartRate(0.0));
         return new ShockResult(previousHeartRate, flatline, heartRateGeneration);
     }
 
-    private double resolvePreShockHeartRate(VitalsSnapshot current) {
-        if (pendingShockGeneration != null
-                && pendingShockGeneration == heartRateGeneration
-                && pendingShockHeartRate != null) {
-            return pendingShockHeartRate;
-        }
-        if (recoveryTargetHeartRate != null) {
-            return recoveryTargetHeartRate;
-        }
-        return current != null ? current.heartRate() : VitalsSnapshot.defaults().heartRate();
-    }
-
     /**
-     * Herstelt het ramp-doel naar de pre-schok hartfrequentie zodat de monitor na de flatline
-     * geleidelijk weer omhoog rampt in plaats van direct te springen.
+     * Herstelt zowel de live hartfrequentie als het ramp-doel direct naar de pre-schok waarde
+     * zodat de hartfrequentie na de flatline niet omhoog rampt.
      */
     public synchronized VitalsSnapshot finishShockRecovery(long expectedGeneration, double recoveredHeartRate) {
         if (heartRateGeneration != expectedGeneration) {
@@ -87,13 +76,10 @@ public class VitalsRampService {
         }
         pendingShockGeneration = null;
         pendingShockHeartRate = null;
-        VitalsSnapshot current = repository.current();
-        recoveryTargetHeartRate = (current == null || Double.compare(current.heartRate(), recoveredHeartRate) != 0)
-                ? recoveredHeartRate
-                : null;
-        return target.updateAndGet(goal ->
-                (goal != null ? goal : (current != null ? current : VitalsSnapshot.defaults()))
-                        .withHeartRate(recoveredHeartRate));
+        VitalsSnapshot restored = repository.update(existing ->
+                (existing != null ? existing : VitalsSnapshot.defaults()).withHeartRate(recoveredHeartRate));
+        target.updateAndGet(goal -> (goal != null ? goal : restored).withHeartRate(recoveredHeartRate));
+        return restored;
     }
 
     @Scheduled(fixedRate = 100)
@@ -104,9 +90,6 @@ public class VitalsRampService {
         VitalsSnapshot after = repository.update(current -> step(current, goal));
         if (!after.equals(before)) {
             messaging.convertAndSend(VITALS_TOPIC, VitalsResponse.from(after));
-        }
-        if (recoveryTargetHeartRate != null && Double.compare(after.heartRate(), goal.heartRate()) == 0) {
-            recoveryTargetHeartRate = null;
         }
     }
 

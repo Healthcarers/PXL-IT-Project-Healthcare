@@ -196,7 +196,7 @@ class DefibrillatorServiceTest {
     }
 
     @Test
-    void deliverGlobalShockWhenNoRoomCodeSetsFlatlineAndRampsBackToPreShockHeartRate() {
+    void deliverGlobalShockWhenNoRoomCodeSetsFlatlineAndRestoresPreShockHeartRateWithoutRampingBackUp() {
         VitalsRepository realRepo = new VitalsRepository();
         VitalsSnapshot preShock = new VitalsSnapshot(180, 88, 22, 42, 1.2, 95, 62, 38.4);
         realRepo.update(ignored -> preShock);
@@ -219,18 +219,13 @@ class DefibrillatorServiceTest {
         verify(scheduler).schedule(taskCaptor.capture(), eq(2000L), eq(TimeUnit.MILLISECONDS));
 
         taskCaptor.getValue().run();
-        // Direct na 2s flatline herstelt het ramp-doel zonder instant sprong op de live waarde
-        assertThat(realRepo.current().heartRate()).isZero();
+        // Direct na 2s flatline springt de waarde meteen terug naar pre-shock zonder omhoog te rampen
+        assertThat(realRepo.current()).isEqualTo(preShock);
         assertThat(realRamp.target()).isEqualTo(preShock);
+        verify(messaging).convertAndSend("/topic/vitals", VitalsResponse.from(preShock));
         assertThat(service.pendingRecoveryCount()).isZero();
 
         realRamp.tick();
-        assertThat(realRepo.current().heartRate()).isEqualTo(0.5);
-        verify(messaging).convertAndSend("/topic/vitals", VitalsResponse.from(preShock.withHeartRate(0.5)));
-
-        for (int i = 0; i < 400; i++) {
-            realRamp.tick();
-        }
         assertThat(realRepo.current()).isEqualTo(preShock);
     }
 
@@ -264,13 +259,11 @@ class DefibrillatorServiceTest {
         assertThat(service.pendingRecoveryCount()).isEqualTo(1);
 
         taskCaptor.getAllValues().get(1).run();
-        assertThat(realRepo.current().heartRate()).isZero();
+        assertThat(realRepo.current()).isEqualTo(preShock);
         assertThat(realRamp.target()).isEqualTo(preShock);
         assertThat(service.pendingRecoveryCount()).isZero();
 
-        for (int i = 0; i < 400; i++) {
-            realRamp.tick();
-        }
+        realRamp.tick();
         assertThat(realRepo.current()).isEqualTo(preShock);
     }
 
