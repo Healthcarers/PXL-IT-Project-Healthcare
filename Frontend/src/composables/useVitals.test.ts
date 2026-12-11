@@ -76,3 +76,32 @@ it('ignores a stale fetch after a live update and cleans subscriptions on room s
   wrapper.unmount()
   expect(cleanup).toHaveBeenCalledTimes(2)
 })
+
+it('shares one fetch and STOMP subscription across multiple consumers in the same room', async () => {
+  vi.mocked(api.get).mockResolvedValueOnce({ data: first })
+  const MultiConsumer = defineComponent({
+    props: { code: { type: String, required: true } },
+    setup(props) {
+      provideMonitorRoom(() => props.code)
+      return () => h('div', [h(Consumer), h(Consumer), h(Consumer)])
+    },
+  })
+  const wrapper = mount(MultiConsumer, { props: { code: 'RM99' } })
+  wrappers.push(wrapper)
+  await flushPromises()
+
+  expect(api.get).toHaveBeenCalledTimes(1)
+  expect(api.get).toHaveBeenCalledWith('/rooms/RM99/vitals')
+  expect(subscribeTopic).toHaveBeenCalledTimes(1)
+
+  listeners.get('/topic/rooms/RM99/vitals')!({ ...first, heartRate: 0 })
+  await nextTick()
+  const outputs = wrapper.findAll('output')
+  expect(outputs).toHaveLength(3)
+  outputs.forEach(output => {
+    expect(JSON.parse(output.text()).heartRate).toBe(0)
+  })
+
+  wrapper.unmount()
+  expect(cleanup).toHaveBeenCalledTimes(1)
+})

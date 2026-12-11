@@ -7,14 +7,16 @@ import {useChannelActive} from "../../composables/useChannelActive.ts";
 
 const props = withDefaults(defineProps<{
   preview?: boolean;
+  paused?: boolean;
 }>(), {
   preview: false,
+  paused: false,
 });
 
 const WINDOW_MS = 10000;
 const SAMPLE_RATE = 50;
 
-const { points, cursorX } = useSweepWaveform('etco2', WINDOW_MS, SAMPLE_RATE);
+const { points, cursorX } = useSweepWaveform('etco2', WINDOW_MS, SAMPLE_RATE, 40, () => props.paused);
 const channel = useChannelActive('etco2');
 
 const active = computed<boolean>({

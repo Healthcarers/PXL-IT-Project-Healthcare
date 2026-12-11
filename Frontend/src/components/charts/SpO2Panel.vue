@@ -7,14 +7,16 @@ import {useChannelActive} from "../../composables/useChannelActive.ts";
 
 const props = withDefaults(defineProps<{
   preview?: boolean;
+  paused?: boolean;
 }>(), {
   preview: false,
+  paused: false,
 });
 
 const WINDOW_MS = 4000;
 const SAMPLE_RATE = 125;
 
-const { points, cursorX } = useSweepWaveform('spo2', WINDOW_MS, SAMPLE_RATE);
+const { points, cursorX } = useSweepWaveform('spo2', WINDOW_MS, SAMPLE_RATE, 40, () => props.paused);
 const channel = useChannelActive('spo2');
 
 const active = computed<boolean>({
