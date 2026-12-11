@@ -48,17 +48,21 @@ vi.mock("vue-router", async (importOriginal) => {
   };
 });
 
-vi.mock("../../room/composable/useRoom", () => ({
+vi.mock("../../room/composable/useRoom.ts", () => ({
   useRoom: vi.fn(),
+}));
+
+vi.mock("./FeedbackView.vue", () => ({
+  default: defineComponent({
+    props: { code: String, embedded: Boolean, activeScenarioId: String },
+    setup() {
+      return () => h("section", { "data-testid": "feedback-panel" }, "Feedback geven");
+    },
+  }),
 }));
 
 vi.mock("../../waveform/composable/useHeartbeatSound.ts", () => ({
   useHeartbeatSound: heartbeatSoundMock,
-}));
-
-vi.mock("../../../websocket/stompClient", () => ({
-  connected: ref(true),
-  subscribeTopic: subscribeTopicMock,
 }));
 
 vi.mock("../../../websocket/stompClient.ts", () => ({
@@ -195,7 +199,25 @@ describe("LectorDashboardView.vue", () => {
     expect(roomDetails).toContain("Room 48K7QX");
     expect(roomDetails).toContain("Lector: Inge Maes");
     expect(roomDetails).toContain("3 cursisten verbonden");
+    expect(roomDetails).toContain("Feedback geven");
     expect(roomDetails).toContain("Room sluiten");
+    const headerButtons = wrapper.get("header").findAll("button");
+    expect(headerButtons.findIndex((button) => button.text() === "Feedback geven"))
+      .toBeLessThan(headerButtons.findIndex((button) => button.text() === "Room sluiten"));
+    await headerButtons.find((button) => button.text() === "Feedback geven")!.trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="feedback-panel"]').exists()).toBe(true);
+    expect(pushMock).not.toHaveBeenCalled();
+    expect(wrapper.get('header button').text()).toContain("Live feed tonen");
+    const feedbackSlot = wrapper.get('[data-testid="preview-feedback-slot"]');
+    expect(feedbackSlot.classes()).toContain("h-[clamp(380px,52vh,500px)]");
+    expect(wrapper.get('[data-testid="feedback-panel"]').element.parentElement)
+      .toBe(feedbackSlot.element);
+    await wrapper.get('header button').trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="feedback-panel"]').exists()).toBe(false);
+    const previewSection = wrapper.get('section[aria-label="Wat de cursist ziet"]');
+    expect(previewSection.element.parentElement).toBe(feedbackSlot.element);
     expect(wrapper.findAll("header")).toHaveLength(1);
     expect(wrapper.find('[aria-label="Roomgegevens"]').exists()).toBe(false);
     expect(wrapper.find("nav").exists()).toBe(false);
@@ -208,6 +230,24 @@ describe("LectorDashboardView.vue", () => {
       wrapper.findAll('[data-testid="mock-waveform-canvas"]'),
     ).toHaveLength(4);
     expect(useHeartbeatSound).not.toHaveBeenCalled();
+
+    wrapper.unmount();
+  });
+
+  it("toont een melding en opent geen feedbackpagina als de room geen cursisten heeft", async () => {
+    loadParticipantsMock.mockResolvedValue([roomParticipants[0]]);
+    const wrapper = mountDashboard();
+    await flushPromises();
+
+    await wrapper.findAll("button")
+      .find((button) => button.text() === "Feedback geven")!.trigger("click");
+    await flushPromises();
+
+    expect(wrapper.get('[role="status"]').text()).toBe(
+      "Er zijn geen cursisten in deze room",
+    );
+    expect(wrapper.find('[data-testid="feedback-panel"]').exists()).toBe(false);
+    expect(pushMock).not.toHaveBeenCalled();
 
     wrapper.unmount();
   });
@@ -265,17 +305,26 @@ describe("LectorDashboardView.vue", () => {
     await collapseBtn!.trigger("click");
     expect(previewSection.attributes("style")).toContain("display: none");
     expect(wrapper.text()).toContain("Cursistscherm tonen");
-    expect(
-      wrapper.findAll('[data-testid="mock-waveform-canvas"]'),
-    ).toHaveLength(4);
+    expect(wrapper.get('[data-testid="preview-feedback-slot"]').classes()).toContain("h-auto");
+    expect(wrapper.findAll('[data-testid="mock-waveform-canvas"]')).toHaveLength(4);
+
+    await wrapper.get('header').findAll("button")
+      .find((button) => button.text() === "Feedback geven")!
+      .trigger("click");
+    expect(wrapper.get('[data-testid="preview-feedback-slot"]').classes())
+      .toContain("h-[clamp(380px,52vh,500px)]");
+    await wrapper.get('header').findAll("button")
+      .find((button) => button.text() === "Live feed tonen")!
+      .trigger("click");
 
     const expandBtn = wrapper
       .findAll("button")
       .find((btn) => btn.text().includes("Cursistscherm tonen"));
     await expandBtn!.trigger("click");
-    expect(previewSection.attributes("style") ?? "").not.toContain(
-      "display: none",
-    );
+    expect(wrapper.get('section[aria-label="Wat de cursist ziet"]').attributes("style") ?? "")
+      .not.toContain("display: none");
+    expect(wrapper.get('[data-testid="preview-feedback-slot"]').classes())
+      .toContain("h-[clamp(380px,52vh,500px)]");
 
     wrapper.unmount();
   });

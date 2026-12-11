@@ -62,4 +62,11 @@ public class Scenario {
         this.feedbackItems.addAll(feedbackItems);
         this.status = status;
     }
+
+    public void addFeedbackItem(String feedbackItem) {
+        if (getStatus() != ScenarioStatus.PUBLISHED) {
+            throw new IllegalStateException("Feedbackitems kunnen alleen aan een gepubliceerd scenario worden toegevoegd.");
+        }
+        feedbackItems.add(feedbackItem);
+    }
 }

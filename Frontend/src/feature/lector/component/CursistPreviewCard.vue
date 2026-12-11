@@ -22,8 +22,9 @@ function updateScale() {
   const el = viewportRef.value;
   if (!el) return;
   const width = el.clientWidth;
-  if (width > 0) {
-    scale.value = width / STAGE_WIDTH;
+  const height = el.clientHeight;
+  if (width > 0 && height > 0) {
+    scale.value = Math.min(width / STAGE_WIDTH, height / STAGE_HEIGHT);
   }
 }
 
@@ -83,7 +84,7 @@ onUnmounted(() => {
   <section
     v-show="!collapsed"
     aria-label="Wat de cursist ziet"
-    class="rounded-2xl border border-[#222228] bg-[#0e0e11] p-4 sm:p-5"
+    class="flex h-full min-h-0 flex-col rounded-2xl border border-[#222228] bg-[#0e0e11] p-4 sm:p-5"
   >
     <div class="mb-3.5 flex items-center justify-between gap-3">
       <div class="flex items-center gap-2.5">
@@ -118,14 +119,14 @@ onUnmounted(() => {
 
     <div
       ref="viewportRef"
-      class="relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-[#1f1f26] bg-[#050506]"
+      class="relative min-h-0 w-full flex-1 overflow-hidden rounded-xl border border-[#1f1f26] bg-[#050506]"
     >
       <div
-        class="pointer-events-none absolute left-0 top-0 origin-top-left"
+        class="pointer-events-none absolute left-1/2 top-1/2 origin-center"
         :style="{
           width: `${STAGE_WIDTH}px`,
           height: `${STAGE_HEIGHT}px`,
-          transform: `scale(${scale})`,
+          transform: `translate(-50%, -50%) scale(${scale})`,
         }"
       >
         <PatientMonitorGrid :preview="true" class="h-full w-full" />

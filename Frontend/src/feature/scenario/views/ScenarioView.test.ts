@@ -4,7 +4,7 @@ import ScenarioView from "./ScenarioView.vue";
 import { scenarioService } from "../services/scenarioService.ts";
 import type { Scenario } from "../type/scenario.ts";
 
-vi.mock("../services/scenarioService", () => ({
+vi.mock("../services/scenarioService.ts", () => ({
   scenarioService: { save: vi.fn(), get: vi.fn() },
 }));
 
@@ -64,8 +64,13 @@ describe("ScenarioView", () => {
     expect(wrapper.get('[role="status"]').text()).toContain("gepubliceerd");
   });
 
-  it("opent een opgeslagen concept en vereist minimaal één feedbackitem", async () => {
+  it("opent een opgeslagen concept en kan dit zonder feedbackitems opslaan", async () => {
     vi.mocked(scenarioService.get).mockResolvedValue(draft);
+    vi.mocked(scenarioService.save).mockResolvedValue({
+      ...draft,
+      feedbackItems: [],
+      status: "PUBLISHED",
+    });
     const wrapper = mount(ScenarioView, {
       props: { scenarioId: draft.id },
       global: { stubs: ["RouterLink"] },
@@ -86,10 +91,14 @@ describe("ScenarioView", () => {
       .get('[aria-label^="Verwijder feedbackitem"]')
       .trigger("click");
     await wrapper.get("form").trigger("submit");
-    expect(wrapper.get('[role="alert"]').text()).toContain(
-      "minstens één feedbackitem",
+    await flushPromises();
+    expect(scenarioService.save).toHaveBeenCalledWith(
+      expect.objectContaining({ feedbackItems: [] }),
+      draft.id,
     );
-    expect(scenarioService.save).not.toHaveBeenCalled();
+    expect(wrapper.get('[role="status"]').text()).toContain(
+      "Scenario opgeslagen en gepubliceerd.",
+    );
   });
 
   it("toont een gepubliceerd scenario zonder bewerk- of publicatieacties", async () => {

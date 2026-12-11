@@ -4,8 +4,8 @@ import be.pxl.healthcareapi.vitals.dto.VitalsResponse;
 import be.pxl.healthcareapi.vitals.dto.VitalsUpdateRequest;
 import be.pxl.healthcareapi.scenario.domein.ScenarioStatus;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.time.Instant;
@@ -20,10 +20,11 @@ public final class ScenarioDto {
             @NotBlank @Size(max = 255) String name,
             @NotBlank @Size(max = 1000) String description,
             @NotNull VitalsUpdateRequest initialVitals,
-            @NotEmpty @Size(max = 100) List<@NotBlank @Size(max = 500) String> feedbackItems,
+            @Size(max = 100) List<@NotBlank @Size(max = 500) String> feedbackItems,
             ScenarioStatus status
     ) {
         public Create {
+            feedbackItems = feedbackItems == null ? List.of() : feedbackItems;
             if (status == null) {
                 status = ScenarioStatus.PUBLISHED;
             }
@@ -36,11 +37,22 @@ public final class ScenarioDto {
     ) {
     }
 
-    public record Evaluate(@NotEmpty @Size(max = 100) List<@NotNull Boolean> results) {
+    public record AddFeedbackItem(@NotBlank @Size(max = 500) String item) {
+    }
+
+    public record Evaluate(
+            @Size(max = 100) List<Boolean> results,
+            UUID participantId,
+            @Pattern(regexp = "(?i)[A-Z0-9]{6}") String roomCode
+    ) {
+        public Evaluate {
+            results = results == null ? List.of() : results;
+        }
     }
 
     public record Evaluation(
-            UUID id, UUID scenarioId, UUID evaluatorId, Instant evaluatedAt, List<Boolean> results
+            UUID id, UUID scenarioId, UUID evaluatorId, UUID participantId, Instant evaluatedAt,
+            List<Boolean> results
     ) {
     }
 }

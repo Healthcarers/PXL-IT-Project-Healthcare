@@ -2,13 +2,12 @@ import { ref } from "vue";
 import { storeToRefs } from "pinia";
 import { useRoomStore } from "../stores/roomStore";
 import { roomService } from "../services/roomService";
-import type { CreateRoomRequest, RoomParticipant } from "../types/room";
+import type { CreateRoomRequest } from "../types/room";
 
 export function useRoom() {
   const roomStore = useRoomStore();
-  const { currentRoom } = storeToRefs(roomStore);
+  const { currentRoom, participants } = storeToRefs(roomStore);
 
-  const participants = ref<RoomParticipant[]>([]);
   const loading = ref(false);
   const error = ref<string | null>(null);
 
