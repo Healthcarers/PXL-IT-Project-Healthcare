@@ -2,7 +2,7 @@
 import { computed } from "vue";
 import { useVitals } from "../../vitals/composable/useVitals.ts";
 import { useChannelActive } from "../../../websocket/useChannelActive.ts";
-import { formatWholeVital } from "./formatMonitorVital.ts";
+import { formatWholeVital } from "../../vitals/composable/formatMonitorVital.ts";
 import MonitorCard from "./MonitorCard.vue";
 
 const props = withDefaults(

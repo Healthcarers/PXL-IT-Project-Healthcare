@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {useVitals} from "../../vitals/composable/useVitals.ts";
 import {computed, onBeforeUnmount, ref} from "vue";
-import { formatBloodPressure } from "./formatMonitorVital.ts";
+import { formatBloodPressure } from "../../vitals/composable/formatMonitorVital.ts";
 import MonitorCard from "./MonitorCard.vue";
 
 const props = withDefaults(defineProps<{
