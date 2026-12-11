@@ -50,17 +50,17 @@ public class Scenario {
         return status == null ? ScenarioStatus.PUBLISHED : status;
     }
 
-    public void updateDraft(String name, String description, VitalsSnapshot initialVitals,
-                            List<String> feedbackItems, ScenarioStatus status) {
-        if (getStatus() != ScenarioStatus.DRAFT) {
-            throw new IllegalStateException("Een gepubliceerd scenario kan niet worden aangepast.");
-        }
+    public void update(String name, String description, VitalsSnapshot initialVitals,
+                       List<String> feedbackItems, ScenarioStatus status) {
+        ScenarioStatus updatedStatus = getStatus() == ScenarioStatus.PUBLISHED
+                ? ScenarioStatus.PUBLISHED
+                : status;
         this.name = name;
         this.description = description;
         this.initialVitals = initialVitals;
         this.feedbackItems.clear();
         this.feedbackItems.addAll(feedbackItems);
-        this.status = status;
+        this.status = updatedStatus;
     }
 
     public void addFeedbackItem(String feedbackItem) {

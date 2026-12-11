@@ -364,7 +364,8 @@ class ScenarioControllerTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"results\":[true,false]}"))
                 .andExpect(status().isCreated());
         mockMvc.perform(put(path).with(lector).contentType(MediaType.APPLICATION_JSON).content(draftBody))
-                .andExpect(status().isConflict());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PUBLISHED"));
     }
 
     @Test

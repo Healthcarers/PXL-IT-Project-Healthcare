@@ -39,9 +39,9 @@ public class ScenarioController {
     }
 
     @PutMapping("/{scenarioId}")
-    public ScenarioDto.Details updateDraft(@PathVariable UUID scenarioId,
-                                           @Valid @RequestBody ScenarioDto.Create request) {
-        return scenarioService.updateDraft(scenarioId, request);
+    public ScenarioDto.Details update(@PathVariable UUID scenarioId,
+                                      @Valid @RequestBody ScenarioDto.Create request) {
+        return scenarioService.update(scenarioId, request);
     }
 
     @PostMapping("/{scenarioId}/feedback-items")
