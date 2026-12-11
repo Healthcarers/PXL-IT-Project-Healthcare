@@ -1,16 +1,17 @@
 name: "Terraform - Destroy Healthcare Cloud (Thu & Fri)"
 
 on:
-  schedule:
-    # Elke donderdag en vrijdag om 17:00 UTC (18:00 CET wintertijd / 19:00 CEST zomertijd).
-    - cron: '0 17 * * 4,5'
-  workflow_dispatch: # Hiermee kun je de resources handmatig afbreken met 1 klik in GitHub
+  workflow_dispatch: 
     inputs:
       full_destroy:
         description: "Also destroy the $0/hr Container App Environment shell (WARNING: changes the permanent PWA domain)"
         required: false
         default: false
         type: boolean
+
+concurrency:
+  group: azure-terraform-infra
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -38,7 +39,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
+        uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: 1.14.6
 
@@ -58,7 +59,7 @@ jobs:
             terraform destroy -auto-approve -input=false
           else
             terraform destroy -auto-approve -input=false \
-              -target="azurerm_portal_dashboard.monitoring" \
+              -target="azurerm_portal_dashboard.dashboards" \
               -target="azurerm_monitor_metric_alert.availability_failed" \
               -target="azurerm_monitor_metric_alert.alerts" \
               -target="azurerm_application_insights_standard_web_test.api_availability" \

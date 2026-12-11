@@ -1,7 +1,9 @@
 package be.pxl.healthcareapi.exception;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.HttpStatus;
+import org.springframework.transaction.CannotCreateTransactionException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -44,5 +46,31 @@ class GlobalExceptionHandlerTest {
 
         assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
         assertEquals("Room niet gevonden.", response.getBody());
+    }
+
+    @Test
+    void dataAccessResourceFailureException_returnsServiceUnavailable() {
+        var exception = new DataAccessResourceFailureException("Connection refused");
+
+        var response = handler.handleDatabaseUnavailable(exception);
+
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, response.getStatusCode());
+        assertEquals(
+                "Database tijdelijk niet beschikbaar. Probeer het later opnieuw.",
+                response.getBody().get("message")
+        );
+    }
+
+    @Test
+    void cannotCreateTransactionException_returnsServiceUnavailable() {
+        var exception = new CannotCreateTransactionException("Could not open JPA EntityManager for transaction");
+
+        var response = handler.handleDatabaseUnavailable(exception);
+
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, response.getStatusCode());
+        assertEquals(
+                "Database tijdelijk niet beschikbaar. Probeer het later opnieuw.",
+                response.getBody().get("message")
+        );
     }
 }
