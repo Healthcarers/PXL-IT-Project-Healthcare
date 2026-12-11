@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { RouterLink, RouterView, useRoute } from "vue-router";
 import ConfirmModal from "./components/ConfirmModal.vue";
+import CursistNavbar from "./feature/cursist/component/CursistNavbar.vue";
 import { useAuthStore } from "./feature/login/store/Authstore.ts";
 import router from "./router/index.ts";
 
@@ -91,15 +92,16 @@ onUnmounted(() => {
         : 'contents'
     "
   >
+    <CursistNavbar v-if="showCursistNav" @request-logout="requestLogout" />
     <header
-      v-if="(showLectorNav && !isLectorDashboard) || showCursistNav"
+      v-if="showLectorNav && !isLectorDashboard"
       class="shrink-0 bg-pxl-black text-pxl-white"
     >
       <div
         class="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-4 sm:px-8 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
       >
         <RouterLink
-          :to="{ name: showLectorNav ? 'create-room' : 'home' }"
+          :to="{ name: 'create-room' }"
           class="flex items-center gap-3 justify-self-start py-4 text-xs lg:text-sm"
         >
           <img
@@ -112,33 +114,24 @@ onUnmounted(() => {
           >
         </RouterLink>
         <nav
-          :aria-label="showLectorNav ? 'Lectornavigatie' : 'Cursistnavigatie'"
+          aria-label="Lectornavigatie"
           class="order-last col-span-2 flex justify-center gap-1 md:order-none md:col-span-1"
         >
-          <template v-if="showLectorNav">
-            <RouterLink :to="{ name: 'create-room' }" class="app-nav-link"
-              >Room aanmaken</RouterLink
-            >
-            <RouterLink
-              :to="{ name: 'scenarios' }"
-              class="app-nav-link"
-              :class="{
-                'app-nav-link-active': route.matched.some(
-                  (record) => record.path === '/scenarios',
-                ),
-              }"
-              >Scenario's</RouterLink
-            >
-          </template>
-          <RouterLink v-else :to="{ name: 'home' }" class="app-nav-link"
-            >Room joinen</RouterLink
+          <RouterLink :to="{ name: 'create-room' }" class="app-nav-link"
+            >Room aanmaken</RouterLink
+          >
+          <RouterLink
+            :to="{ name: 'scenarios' }"
+            class="app-nav-link"
+            :class="{
+              'app-nav-link-active': route.matched.some(
+                (record) => record.path === '/scenarios',
+              ),
+            }"
+            >Scenario's</RouterLink
           >
         </nav>
-        <div
-          v-if="showLectorNav"
-          ref="profileMenuRef"
-          class="relative justify-self-end"
-        >
+        <div ref="profileMenuRef" class="relative justify-self-end">
           <button
             ref="profileButton"
             type="button"
@@ -165,18 +158,6 @@ onUnmounted(() => {
               Uitloggen
             </button>
           </div>
-        </div>
-        <div v-else class="flex items-center gap-2.5 justify-self-end">
-          <span class="rounded-full border border-pxl-gold px-3 py-1 text-xs">
-            Cursist
-          </span>
-          <button
-            type="button"
-            class="rounded-full border border-white/75 px-3 py-1 text-xs hover:bg-white/10"
-            @click="requestLogout"
-          >
-            Uitloggen
-          </button>
         </div>
       </div>
     </header>

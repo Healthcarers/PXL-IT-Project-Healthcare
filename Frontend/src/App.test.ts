@@ -155,6 +155,15 @@ describe('Scenario navigation', () => {
     expect(nav.findAll('a').map(link => link.text())).toEqual(['Room joinen'])
     expect(wrapper.get('header').text()).toContain('Cursist')
     expect(wrapper.get('header').text()).not.toContain('Lector')
+    const infoButton = wrapper.get('button[aria-label="Informatie"]')
+    expect(wrapper.text()).not.toContain('Het werkt my G')
+    await infoButton.trigger('click')
+    expect(wrapper.text()).toContain('Het werkt my G')
+    const infoDialog = wrapper.get('[role="dialog"]')
+    expect(infoDialog.classes()).toContain('fixed')
+    expect(infoDialog.classes()).toContain('items-center')
+    await infoDialog.get('button').trigger('click')
+    expect(wrapper.text()).not.toContain('Het werkt my G')
     await nav.get('a').trigger('click')
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('home'))
     expect(nav.get('a').attributes('aria-current')).toBe('page')
@@ -168,7 +177,8 @@ describe('Scenario navigation', () => {
     const wrapper = mount(App, { global: { plugins: [router], stubs: { RouterView: true } } })
 
     try {
-      const logoutButton = wrapper.get('header button')
+      const logoutButton = wrapper.findAll('header button')
+        .find(button => button.text() === 'Uitloggen')!
       expect(logoutButton.text()).toBe('Uitloggen')
 
       await logoutButton.trigger('click')
