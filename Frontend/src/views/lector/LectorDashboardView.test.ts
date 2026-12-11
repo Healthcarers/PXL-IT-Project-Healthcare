@@ -298,13 +298,26 @@ describe("LectorDashboardView.vue", () => {
     await collapseBtn!.trigger("click");
     expect(previewSection.attributes("style")).toContain("display: none");
     expect(wrapper.text()).toContain("Cursistscherm tonen");
+    expect(wrapper.get('[data-testid="preview-feedback-slot"]').classes()).toContain("h-auto");
     expect(wrapper.findAll('[data-testid="mock-waveform-canvas"]')).toHaveLength(4);
+
+    await wrapper.get('header').findAll("button")
+      .find((button) => button.text() === "Feedback geven")!
+      .trigger("click");
+    expect(wrapper.get('[data-testid="preview-feedback-slot"]').classes())
+      .toContain("h-[clamp(380px,52vh,500px)]");
+    await wrapper.get('header').findAll("button")
+      .find((button) => button.text() === "Live feed tonen")!
+      .trigger("click");
 
     const expandBtn = wrapper
       .findAll("button")
       .find((btn) => btn.text().includes("Cursistscherm tonen"));
     await expandBtn!.trigger("click");
-    expect(previewSection.attributes("style") ?? "").not.toContain("display: none");
+    expect(wrapper.get('section[aria-label="Wat de cursist ziet"]').attributes("style") ?? "")
+      .not.toContain("display: none");
+    expect(wrapper.get('[data-testid="preview-feedback-slot"]').classes())
+      .toContain("h-[clamp(380px,52vh,500px)]");
 
     wrapper.unmount();
   });

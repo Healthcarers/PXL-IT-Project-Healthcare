@@ -55,9 +55,13 @@ public class ScenarioEvaluation {
         this.scenario = scenario;
         this.evaluatorId = evaluatorId;
         this.participant = participant;
+        replaceResults(results);
+    }
+
+    public void replaceResults(List<Boolean> results) {
         this.evaluatedAt = Instant.now();
-        this.results = new ArrayList<>(results.size());
-        this.neutralPositions = new ArrayList<>();
+        this.results.clear();
+        this.neutralPositions.clear();
         for (int index = 0; index < results.size(); index++) {
             Boolean result = results.get(index);
             this.results.add(Boolean.TRUE.equals(result));

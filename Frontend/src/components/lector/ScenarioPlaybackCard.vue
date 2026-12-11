@@ -8,7 +8,10 @@ import ConfirmModal from '../ConfirmModal.vue'
 import { createRequestGuard } from './requestGuard'
 
 const props = defineProps<{ code: string; disabled?: boolean }>()
-const emit = defineEmits<{ 'update:vitals': [value: RoomSimulation['vitals']] }>()
+const emit = defineEmits<{
+  'update:vitals': [value: RoomSimulation['vitals']]
+  'update:scenario-id': [value: string | null]
+}>()
 const state = ref<RoomSimulation>()
 const busy = ref(false)
 const error = ref('')
@@ -40,6 +43,7 @@ function failure(cause: unknown) {
 function apply(result: RoomSimulation) {
   state.value = result
   emit('update:vitals', result.vitals)
+  emit('update:scenario-id', result.scenario?.id ?? null)
   receivedAt = Date.now()
   now.value = receivedAt
   error.value = ''

@@ -8,7 +8,11 @@ import { useAuthStore } from "../../stores/Authstore";
 import { useRoom } from "../../composables/useRoom";
 import type { RoomParticipant } from "../../types/room";
 
-const props = withDefaults(defineProps<{ code: string; embedded?: boolean }>(), {
+const props = withDefaults(defineProps<{
+  code: string;
+  embedded?: boolean;
+  activeScenarioId?: string | null;
+}>(), {
   embedded: false,
 });
 const router = useRouter();
@@ -24,32 +28,66 @@ const results = ref<(boolean | null)[]>([]);
 const newFeedbackItem = ref("");
 const editingFeedbackItems = ref(false);
 const loading = ref(false);
-const saving = ref(false);
 const addingFeedbackItem = ref(false);
 const evaluationLoading = ref(false);
 const error = ref("");
+const scenarioRefreshError = ref("");
 const evaluationError = ref("");
 const feedbackItemError = ref("");
 const feedbackItemNotice = ref("");
-const saveNotice = ref("");
-const saveNoticeType = ref<"success" | "error" | "">("");
-const learnerDrafts = new Map<string, { results: (boolean | null)[] }>();
+interface LearnerDraft {
+  results: (boolean | null)[];
+  roomCode: string;
+  dirty: boolean;
+  revision: number;
+  saving: boolean;
+  saveError: string;
+  loaded: boolean;
+}
+
+const learnerDrafts = ref(new Map<string, LearnerDraft>());
+const saveJobs = new Map<string, Promise<void>>();
 let requestVersion = 0;
 let evaluationRequestVersion = 0;
 let autoSaveTimer: ReturnType<typeof setTimeout> | undefined;
 
 const displayRoomCode = computed(() => props.code.toUpperCase());
 const currentDate = new Intl.DateTimeFormat("nl-BE").format(new Date());
+const currentDraft = computed(() =>
+  learnerDrafts.value.get(selectedLearnerId.value),
+);
+const saving = computed(() => currentDraft.value?.saving ?? false);
+const saveNotice = computed(() => currentDraft.value?.saveError ?? "");
 
-async function loadFeedbackPage() {
+function resizeResults(values: (boolean | null)[], length: number) {
+  return Array.from({ length }, (_, index) => values[index] ?? null);
+}
+
+function getDraft(learnerId: string): LearnerDraft {
+  let draft = learnerDrafts.value.get(learnerId);
+  if (!draft) {
+    draft = {
+      results: feedbackItems.value.map(() => null),
+      roomCode: displayRoomCode.value,
+      dirty: false,
+      revision: 0,
+      saving: false,
+      saveError: "",
+      loaded: false,
+    };
+    learnerDrafts.value.set(learnerId, draft);
+  }
+  return draft;
+}
+
+async function loadFeedbackPage(scenarioOverride?: string | null) {
   const request = ++requestVersion;
   evaluationRequestVersion++;
   loading.value = true;
   error.value = "";
+  scenarioRefreshError.value = "";
   evaluationError.value = "";
   evaluationLoading.value = false;
-  saveNotice.value = "";
-  saveNoticeType.value = "";
 
   try {
     if (!authStore.person) await authStore.isAuthenticated();
@@ -78,7 +116,11 @@ async function loadFeedbackPage() {
     if (request !== requestVersion) return;
 
     const activeScenario =
-      simulation.scenario ?? (await roomService.getScenario(props.code));
+      scenarioOverride === undefined
+        ? simulation.scenario ?? (await roomService.getScenario(props.code))
+        : scenarioOverride
+          ? { id: scenarioOverride }
+          : null;
     const scenario = activeScenario
       ? await scenarioService.get(activeScenario.id)
       : null;
@@ -91,7 +133,7 @@ async function loadFeedbackPage() {
     learners.value = roomParticipants.filter(
       (participant) => participant.userId !== room.ownerId,
     );
-    learnerDrafts.clear();
+    learnerDrafts.value = new Map();
     scenarioId.value = scenario.id;
     scenarioName.value = scenario.name;
     feedbackItems.value = [...scenario.feedbackItems];
@@ -101,6 +143,10 @@ async function loadFeedbackPage() {
     feedbackItemError.value = "";
     feedbackItemNotice.value = "";
     selectedLearnerId.value = learners.value[0]?.id ?? "";
+    if (selectedLearnerId.value) {
+      const evaluationRequest = ++evaluationRequestVersion;
+      void loadLearnerEvaluation(selectedLearnerId.value, evaluationRequest);
+    }
   } catch {
     if (request === requestVersion) {
       error.value = "De gegevens voor feedback konden niet worden opgehaald.";
@@ -110,49 +156,108 @@ async function loadFeedbackPage() {
   }
 }
 
-async function saveFeedback(learnerId = selectedLearnerId.value, resultValues = [...results.value]) {
+function persistDraft(learnerId: string, targetScenarioId = scenarioId.value): Promise<void> {
   const learner = learners.value.find((candidate) => candidate.id === learnerId);
-  if (
-    !learner ||
-    addingFeedbackItem.value ||
-    !scenarioId.value
-  ) return;
+  const draft = learnerDrafts.value.get(learnerId);
+  if (!learner || !draft?.dirty || !targetScenarioId) return Promise.resolve();
 
-  saving.value = true;
-  saveNotice.value = "";
-  saveNoticeType.value = "";
-  try {
-    await scenarioService.evaluate(scenarioId.value, {
-      roomCode: displayRoomCode.value,
-      participantId: learner.id,
-      results: [...resultValues],
+  const jobKey = `${targetScenarioId}:${learnerId}`;
+  const existingJob = saveJobs.get(jobKey);
+  if (existingJob) {
+    return existingJob.then(async () => {
+      if (draft.dirty && !draft.saveError) {
+        await persistDraft(learnerId, targetScenarioId);
+      }
     });
-    saveNotice.value = "";
-    saveNoticeType.value = "";
-    learnerDrafts.set(learner.id, {
-      results: [...resultValues],
-    });
-  } catch {
-    saveNotice.value = "Feedback kon niet worden opgeslagen. Probeer het opnieuw.";
-    saveNoticeType.value = "error";
-  } finally {
-    saving.value = false;
   }
+
+  let job: Promise<void>;
+  job = (async () => {
+    while (draft.dirty) {
+      const revision = draft.revision;
+      const values = [...draft.results];
+      draft.dirty = false;
+      draft.saving = true;
+      draft.saveError = "";
+      try {
+        await scenarioService.evaluate(targetScenarioId, {
+          roomCode: draft.roomCode,
+          participantId: learner.id,
+          results: values,
+        });
+      } catch {
+        draft.dirty = true;
+        draft.saveError = "Feedback kon niet worden opgeslagen. Probeer het opnieuw.";
+        return;
+      } finally {
+        draft.saving = false;
+      }
+      if (draft.revision !== revision) draft.dirty = true;
+    }
+  })().finally(() => {
+    if (saveJobs.get(jobKey) === job) saveJobs.delete(jobKey);
+  });
+  saveJobs.set(jobKey, job);
+  return job;
 }
 
-function scheduleAutoSave() {
+async function flushDirtyDrafts() {
+  if (autoSaveTimer) clearTimeout(autoSaveTimer);
+  autoSaveTimer = undefined;
+  await Promise.all(
+    [...learnerDrafts.value.entries()]
+      .filter(([, draft]) => draft.dirty)
+      .map(([learnerId]) => persistDraft(learnerId)),
+  );
+  return [...learnerDrafts.value.values()].every((draft) => !draft.dirty);
+}
+
+function scheduleAutoSave(learnerId: string) {
   if (autoSaveTimer) clearTimeout(autoSaveTimer);
   autoSaveTimer = setTimeout(() => {
-    void saveFeedback();
+    autoSaveTimer = undefined;
+    void persistDraft(learnerId);
   }, 300);
 }
 
+function selectLearner(learnerId: string) {
+  if (learnerId === selectedLearnerId.value) return;
+
+  const previousLearnerId = selectedLearnerId.value;
+  if (autoSaveTimer) {
+    clearTimeout(autoSaveTimer);
+    autoSaveTimer = undefined;
+  }
+  if (previousLearnerId) void persistDraft(previousLearnerId);
+
+  selectedLearnerId.value = learnerId;
+  evaluationError.value = "";
+  const request = ++evaluationRequestVersion;
+  const draft = getDraft(learnerId);
+  results.value = [...draft.results];
+  if (!draft.loaded && learnerId) {
+    void loadLearnerEvaluation(learnerId, request);
+  } else {
+    evaluationLoading.value = false;
+  }
+}
+
+function handleLearnerSelect(event: Event) {
+  if (event.target instanceof HTMLSelectElement) {
+    selectLearner(event.target.value);
+  }
+}
+
 function setResult(index: number, value: boolean | null) {
+  const learnerId = selectedLearnerId.value;
+  if (!learnerId) return;
+  const draft = getDraft(learnerId);
   results.value[index] = value;
-  learnerDrafts.set(selectedLearnerId.value, {
-    results: [...results.value],
-  });
-  scheduleAutoSave();
+  draft.results = [...results.value];
+  draft.dirty = true;
+  draft.revision++;
+  draft.saveError = "";
+  scheduleAutoSave(learnerId);
 }
 
 async function addFeedbackItem() {
@@ -163,11 +268,16 @@ async function addFeedbackItem() {
   feedbackItemError.value = "";
   feedbackItemNotice.value = "";
   try {
+    if (!(await flushDirtyDrafts())) {
+      feedbackItemError.value =
+        "Sla eerst de gewijzigde feedback op voordat je een feedbackitem toevoegt.";
+      return;
+    }
     const scenario = await scenarioService.addFeedbackItem(scenarioId.value, item);
     feedbackItems.value = [...scenario.feedbackItems];
-    results.value = [...results.value, null];
-    for (const draft of learnerDrafts.values()) {
-      draft.results.push(null);
+    results.value = resizeResults(results.value, scenario.feedbackItems.length);
+    for (const draft of learnerDrafts.value.values()) {
+      draft.results = resizeResults(draft.results, scenario.feedbackItems.length);
     }
     newFeedbackItem.value = "";
     feedbackItemNotice.value = "Feedbackitem toegevoegd aan het scenario.";
@@ -185,40 +295,85 @@ onMounted(() => {
 
 onUnmounted(() => {
   if (autoSaveTimer) clearTimeout(autoSaveTimer);
+  for (const [learnerId, draft] of learnerDrafts.value) {
+    if (draft.dirty) void persistDraft(learnerId);
+  }
   requestVersion++;
   evaluationRequestVersion++;
 });
 
 watch(
   () => props.code,
-  () => {
+  async () => {
+    if (!(await flushDirtyDrafts())) {
+      scenarioRefreshError.value =
+        "Feedback kon niet worden opgeslagen. De nieuwe room is nog niet geladen.";
+      return;
+    }
     void loadFeedbackPage();
   },
 );
 
+watch(
+  () => props.activeScenarioId,
+  async (activeScenarioId) => {
+    if (activeScenarioId === undefined) return;
+    scenarioRefreshError.value = "";
+    if (!(await flushDirtyDrafts())) {
+      scenarioRefreshError.value =
+        "Feedback kon niet worden opgeslagen. Het nieuwe scenario wordt pas geladen nadat opslaan lukt.";
+      return;
+    }
+    if (activeScenarioId === props.activeScenarioId) {
+      void loadFeedbackPage(activeScenarioId);
+    }
+  },
+);
+
+async function retryScenarioRefresh() {
+  if (!(await flushDirtyDrafts())) return;
+  scenarioRefreshError.value = "";
+  void loadFeedbackPage(props.activeScenarioId);
+}
+
 async function loadLearnerEvaluation(learnerId: string, request: number) {
   if (!learnerId || !scenarioId.value) return;
 
-  evaluationLoading.value = true;
+  const targetScenarioId = scenarioId.value;
+  if (learnerId === selectedLearnerId.value) evaluationLoading.value = true;
   evaluationError.value = "";
   try {
     const evaluation = await scenarioService.getEvaluation(
-      scenarioId.value,
+      targetScenarioId,
       displayRoomCode.value,
       learnerId,
     );
-    if (request !== evaluationRequestVersion) return;
-    if (evaluation) {
-      results.value = feedbackItems.value.map(
-        (_, index) => evaluation.results[index] ?? null,
-      );
-    }
+    if (
+      request !== evaluationRequestVersion ||
+      targetScenarioId !== scenarioId.value ||
+      learnerId !== selectedLearnerId.value
+    ) return;
+    const draft = getDraft(learnerId);
+    draft.results = resizeResults(
+      evaluation?.results ?? [],
+      feedbackItems.value.length,
+    );
+    draft.dirty = false;
+    draft.loaded = true;
+    results.value = [...draft.results];
   } catch {
-    if (request === evaluationRequestVersion) {
+    if (
+      request === evaluationRequestVersion &&
+      targetScenarioId === scenarioId.value &&
+      learnerId === selectedLearnerId.value
+    ) {
       evaluationError.value = "Opgeslagen feedback kon niet worden opgehaald.";
     }
   } finally {
-    if (request === evaluationRequestVersion) evaluationLoading.value = false;
+    if (
+      request === evaluationRequestVersion &&
+      learnerId === selectedLearnerId.value
+    ) evaluationLoading.value = false;
   }
 }
 
@@ -226,29 +381,6 @@ function retryLoadEvaluation() {
   const request = ++evaluationRequestVersion;
   void loadLearnerEvaluation(selectedLearnerId.value, request);
 }
-
-watch(selectedLearnerId, (learnerId, previousLearnerId) => {
-  const request = ++evaluationRequestVersion;
-  if (autoSaveTimer) {
-    clearTimeout(autoSaveTimer);
-    autoSaveTimer = undefined;
-  }
-  const canKeepPreviousDraft = !evaluationLoading.value && !evaluationError.value;
-  evaluationLoading.value = false;
-  evaluationError.value = "";
-  if (previousLearnerId && canKeepPreviousDraft) {
-    const previousResults = [...results.value];
-    learnerDrafts.set(previousLearnerId, { results: previousResults });
-    void saveFeedback(previousLearnerId, previousResults);
-  }
-  const draft = learnerDrafts.get(learnerId);
-  results.value = draft
-    ? [...draft.results]
-    : feedbackItems.value.map(() => null);
-  saveNotice.value = "";
-  saveNoticeType.value = "";
-  if (!draft) void loadLearnerEvaluation(learnerId, request);
-});
 </script>
 
 <template>
@@ -286,10 +418,11 @@ watch(selectedLearnerId, (learnerId, previousLearnerId) => {
             <span class="sr-only">Cursist selecteren</span>
             <span>Cursist:</span>
             <select
-              v-model="selectedLearnerId"
+              :value="selectedLearnerId"
               class="min-w-0 max-w-48 bg-transparent outline-none"
               :class="embedded ? 'text-white' : 'text-black'"
               aria-label="Cursist"
+              @change="handleLearnerSelect"
             >
               <option
                 v-for="learner in learners"
@@ -306,6 +439,20 @@ watch(selectedLearnerId, (learnerId, previousLearnerId) => {
       <p v-if="loading" role="status" class="mb-4 text-sm">Feedbackgegevens laden…</p>
       <p v-if="error" role="alert" class="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">
         {{ error }}
+      </p>
+      <p
+        v-if="scenarioRefreshError"
+        role="alert"
+        class="mb-4 flex flex-wrap items-center gap-2 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800"
+      >
+        <span>{{ scenarioRefreshError }}</span>
+        <button
+          type="button"
+          class="rounded-md border border-current px-2 py-1 font-semibold"
+          @click="retryScenarioRefresh"
+        >
+          Opnieuw proberen
+        </button>
       </p>
 
       <section
@@ -338,7 +485,7 @@ watch(selectedLearnerId, (learnerId, previousLearnerId) => {
               :aria-label="`Niet behaald: ${item}`"
               title="Niet behaald"
               :aria-pressed="results[index] === false"
-              :disabled="evaluationLoading || !!evaluationError"
+              :disabled="evaluationLoading || !!evaluationError || addingFeedbackItem"
               class="px-3 py-2 text-xs font-semibold transition-colors"
               :class="
                 embedded
@@ -358,7 +505,7 @@ watch(selectedLearnerId, (learnerId, previousLearnerId) => {
               :aria-label="`Neutraal: ${item}`"
               title="Neutraal"
               :aria-pressed="results[index] === null"
-              :disabled="evaluationLoading || !!evaluationError"
+              :disabled="evaluationLoading || !!evaluationError || addingFeedbackItem"
               class="border-l px-3 py-2 text-xs font-semibold transition-colors"
               :class="[
                 embedded ? 'border-white/25' : 'border-black',
@@ -379,7 +526,7 @@ watch(selectedLearnerId, (learnerId, previousLearnerId) => {
               :aria-label="`Behaald: ${item}`"
               title="Behaald"
               :aria-pressed="results[index] === true"
-              :disabled="evaluationLoading || !!evaluationError"
+              :disabled="evaluationLoading || !!evaluationError || addingFeedbackItem"
               class="border-l px-3 py-2 text-xs font-semibold transition-colors"
               :class="[
                 embedded ? 'border-white/25' : 'border-black',
@@ -513,17 +660,9 @@ watch(selectedLearnerId, (learnerId, previousLearnerId) => {
 
       <p
         v-if="saveNotice"
-        :role="saveNoticeType === 'success' ? 'status' : 'alert'"
+        role="alert"
         class="mt-3 text-sm"
-        :class="
-          embedded
-            ? saveNoticeType === 'success'
-              ? 'text-emerald-300'
-              : 'text-red-300'
-            : saveNoticeType === 'success'
-              ? 'text-green-800'
-              : 'text-red-800'
-        "
+        :class="embedded ? 'text-red-300' : 'text-red-800'"
       >
         {{ saveNotice }}
       </p>

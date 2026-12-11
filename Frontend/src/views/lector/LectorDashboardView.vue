@@ -35,6 +35,7 @@ const {
 
 const previewCollapsed = ref(false);
 const feedbackOpen = ref(false);
+const activeScenarioId = ref<string | null | undefined>(undefined);
 const closeRoomModalOpen = ref(false);
 const closingRoom = ref(false);
 const feedbackNotice = ref("");
@@ -192,6 +193,7 @@ watch(
   () => props.code,
   () => {
     cancelPendingReturn();
+    activeScenarioId.value = undefined;
     void initializeDashboard();
   },
 );
@@ -259,12 +261,14 @@ onUnmounted(() => {
         <div class="flex flex-col gap-5">
           <div
             data-testid="preview-feedback-slot"
-            class="h-[clamp(380px,52vh,500px)] min-h-0"
+            class="min-h-0"
+            :class="feedbackOpen || !previewCollapsed ? 'h-[clamp(380px,52vh,500px)]' : 'h-auto'"
           >
             <FeedbackView
               v-if="feedbackOpen"
               :code="code"
               embedded
+              :active-scenario-id="activeScenarioId"
             />
             <CursistPreviewCard
               v-else
@@ -274,7 +278,8 @@ onUnmounted(() => {
           </div>
 
           <ScenarioPlaybackCard :code="code" :disabled="closingRoom || returningToCreate"
-            @update:vitals="parameters = { ...parameters, ...$event }" />
+            @update:vitals="parameters = { ...parameters, ...$event }"
+            @update:scenario-id="activeScenarioId = $event" />
         </div>
 
         <ParametersPanel

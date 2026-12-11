@@ -46,6 +46,28 @@ vi.mock("../../services/scenarioService", () => ({
   },
 }));
 
+const defaultFeedbackItems = ["Juiste ritme herkend", "Juiste energie gekozen"];
+
+function makeScenario(id = "scenario-1", feedbackItems = defaultFeedbackItems) {
+  return {
+    id,
+    name: id === "scenario-2" ? "Nieuw scenario" : "Ventikelfibrillatie na collaps",
+    description: "",
+    initialVitals: {
+      heartRate: 75,
+      spo2: 98,
+      respRate: 16,
+      etco2: 38,
+      ampScale: 1,
+      sysIbp: 120,
+      diasIbp: 80,
+      temperature: 36.8,
+    },
+    feedbackItems,
+    status: "PUBLISHED" as const,
+  };
+}
+
 describe("FeedbackView.vue", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
@@ -118,23 +140,7 @@ describe("FeedbackView.vue", () => {
         temperature: 36.8,
       },
     });
-    vi.mocked(scenarioService.get).mockResolvedValue({
-      id: "scenario-1",
-      name: "Ventikelfibrillatie na collaps",
-      description: "",
-      initialVitals: {
-        heartRate: 75,
-        spo2: 98,
-        respRate: 16,
-        etco2: 38,
-        ampScale: 1,
-        sysIbp: 120,
-        diasIbp: 80,
-        temperature: 36.8,
-      },
-      feedbackItems: ["Juiste ritme herkend", "Juiste energie gekozen"],
-      status: "PUBLISHED",
-    });
+    vi.mocked(scenarioService.get).mockResolvedValue(makeScenario());
     vi.mocked(scenarioService.evaluate).mockResolvedValue({
       id: "evaluation-1",
       scenarioId: "scenario-1",
@@ -145,32 +151,13 @@ describe("FeedbackView.vue", () => {
     });
     vi.mocked(scenarioService.getEvaluation).mockResolvedValue(null);
     vi.mocked(scenarioService.addFeedbackItem).mockImplementation(
-      async (_id, item) => ({
-        id: "scenario-1",
-        name: "Ventikelfibrillatie na collaps",
-        description: "",
-        initialVitals: {
-          heartRate: 75,
-          spo2: 98,
-          respRate: 16,
-          etco2: 38,
-          ampScale: 1,
-          sysIbp: 120,
-          diasIbp: 80,
-          temperature: 36.8,
-        },
-        feedbackItems: [
-          "Juiste ritme herkend",
-          "Juiste energie gekozen",
-          item,
-        ],
-        status: "PUBLISHED",
-      }),
+      async (_id, item) => makeScenario("scenario-1", [...defaultFeedbackItems, item]),
     );
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.useRealTimers();
   });
 
   it("toont de feedback van het actieve scenario en laat een cursist kiezen", async () => {
@@ -216,8 +203,68 @@ describe("FeedbackView.vue", () => {
         results: [false, null],
       });
     });
+    expect(scenarioService.evaluate).not.toHaveBeenCalledWith(
+      "scenario-1",
+      expect.objectContaining({ participantId: "participant-3" }),
+    );
 
     wrapper.unmount();
+  });
+
+  it("flushes a pending autosave when the panel unmounts", async () => {
+    const wrapper = mount(FeedbackView, { props: { code: "48K7QX" } });
+    await flushPromises();
+
+    await wrapper.get('[aria-label="Behaald: Juiste ritme herkend"]').trigger("click");
+    wrapper.unmount();
+
+    expect(scenarioService.evaluate).toHaveBeenCalledWith("scenario-1", {
+      roomCode: "48K7QX",
+      participantId: "participant-2",
+      results: [true, null],
+    });
+  });
+
+  it("serializes saves and persists the latest choice during an in-flight request", async () => {
+    vi.useFakeTimers();
+    let resolveFirstSave!: (
+      result: Awaited<ReturnType<typeof scenarioService.evaluate>>,
+    ) => void;
+    vi.mocked(scenarioService.evaluate).mockImplementationOnce(
+      () => new Promise((resolve) => { resolveFirstSave = resolve; }),
+    );
+
+    const wrapper = mount(FeedbackView, { props: { code: "48K7QX" } });
+    await flushPromises();
+    await wrapper.get('[aria-label="Behaald: Juiste ritme herkend"]').trigger("click");
+    await vi.advanceTimersByTimeAsync(300);
+    await flushPromises();
+
+    await wrapper.get('[aria-label="Niet behaald: Juiste energie gekozen"]').trigger("click");
+    await vi.advanceTimersByTimeAsync(300);
+    resolveFirstSave({
+      id: "evaluation-1",
+      scenarioId: "scenario-1",
+      evaluatorId: "lector-1",
+      participantId: "participant-2",
+      evaluatedAt: "2026-12-10T09:05:00Z",
+      results: [true, null],
+    });
+    await flushPromises();
+
+    expect(scenarioService.evaluate).toHaveBeenNthCalledWith(1, "scenario-1", {
+      roomCode: "48K7QX",
+      participantId: "participant-2",
+      results: [true, null],
+    });
+    expect(scenarioService.evaluate).toHaveBeenNthCalledWith(2, "scenario-1", {
+      roomCode: "48K7QX",
+      participantId: "participant-2",
+      results: [true, false],
+    });
+
+    wrapper.unmount();
+    vi.useRealTimers();
   });
 
   it("verbergt de cursistkeuze wanneer er geen cursisten zijn", async () => {
@@ -310,6 +357,7 @@ describe("FeedbackView.vue", () => {
     const wrapper = mount(FeedbackView, { props: { code: "48K7QX" } });
     await flushPromises();
 
+    await wrapper.get('[aria-label="Behaald: Juiste ritme herkend"]').trigger("click");
     await wrapper.get('[aria-label="Feedbackitems aanpassen"]').trigger("click");
     await wrapper.get('[aria-label="Nieuw feedbackitem"]').setValue("Cursist controleert omgeving");
     await wrapper.get("form").trigger("submit");
@@ -319,9 +367,58 @@ describe("FeedbackView.vue", () => {
       "scenario-1",
       "Cursist controleert omgeving",
     );
+    expect(scenarioService.evaluate).toHaveBeenCalledWith("scenario-1", {
+      roomCode: "48K7QX",
+      participantId: "participant-2",
+      results: [true, null],
+    });
     expect(wrapper.text()).toContain("Cursist controleert omgeving");
     expect(wrapper.text()).toContain("Feedbackitem toegevoegd aan het scenario.");
 
+    wrapper.unmount();
+  });
+
+  it("synchronizes all result positions returned when multiple feedback items are added", async () => {
+    vi.mocked(scenarioService.addFeedbackItem).mockResolvedValue(
+      makeScenario("scenario-1", [
+        "Juiste ritme herkend",
+        "Juiste energie gekozen",
+        "Item van een andere lector",
+        "Cursist controleert omgeving",
+      ]),
+    );
+
+    const wrapper = mount(FeedbackView, { props: { code: "48K7QX" } });
+    await flushPromises();
+    await wrapper.get('[aria-label="Feedbackitems aanpassen"]').trigger("click");
+    await wrapper.get('[aria-label="Nieuw feedbackitem"]').setValue("Eigen feedbackitem");
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+
+    await wrapper.get('[aria-label="Behaald: Cursist controleert omgeving"]').trigger("click");
+    wrapper.unmount();
+
+    expect(scenarioService.evaluate).toHaveBeenLastCalledWith("scenario-1", {
+      roomCode: "48K7QX",
+      participantId: "participant-2",
+      results: [null, null, null, true],
+    });
+  });
+
+  it("reloads feedback when the active scenario changes", async () => {
+    vi.mocked(scenarioService.get).mockImplementation(async (id) =>
+      makeScenario(id, id === "scenario-2" ? ["Nieuw criterium"] : defaultFeedbackItems),
+    );
+
+    const wrapper = mount(FeedbackView, { props: { code: "48K7QX", activeScenarioId: "scenario-1" } });
+    await flushPromises();
+
+    await wrapper.setProps({ activeScenarioId: "scenario-2" });
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Nieuw scenario");
+    expect(wrapper.text()).toContain("Nieuw criterium");
+    expect(scenarioService.get).toHaveBeenLastCalledWith("scenario-2");
     wrapper.unmount();
   });
 

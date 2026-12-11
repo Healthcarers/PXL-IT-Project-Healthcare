@@ -102,7 +102,17 @@ public class ScenarioService {
         if (results.size() != scenario.getFeedbackItems().size()) {
             throw new BadRequestException("Geef precies een beoordeling per feedbackitem.");
         }
-        RoomParticipant participant = resolveParticipant(evaluatorId, request);
+        RoomParticipant participant = resolveParticipant(evaluatorId, request, true);
+        if (participant != null) {
+            Optional<ScenarioEvaluation> existing = evaluationRepository
+                    .findFirstByScenario_IdAndEvaluatorIdAndParticipant_IdOrderByEvaluatedAtDescIdDesc(
+                            id, evaluatorId, participant.getId());
+            if (existing.isPresent()) {
+                ScenarioEvaluation evaluation = existing.get();
+                evaluation.replaceResults(results);
+                return toEvaluation(evaluationRepository.save(evaluation));
+            }
+        }
         return toEvaluation(evaluationRepository.save(
                 new ScenarioEvaluation(scenario, evaluatorId, participant, results)));
     }
@@ -115,9 +125,10 @@ public class ScenarioService {
 
     public Optional<ScenarioDto.Evaluation> getEvaluationForParticipant(UUID scenarioId, UUID evaluatorId,
                                                                         String roomCode, UUID participantId) {
-        RoomParticipant participant = resolveParticipant(evaluatorId, roomCode, participantId);
+        findScenario(scenarioId);
+        RoomParticipant participant = resolveParticipant(evaluatorId, roomCode, participantId, false);
         return evaluationRepository
-                .findFirstByScenario_IdAndEvaluatorIdAndParticipant_IdOrderByEvaluatedAtDesc(
+                .findFirstByScenario_IdAndEvaluatorIdAndParticipant_IdOrderByEvaluatedAtDescIdDesc(
                         scenarioId, evaluatorId, participant.getId())
                 .map(ScenarioService::toEvaluation);
     }
@@ -132,26 +143,35 @@ public class ScenarioService {
                 .orElseThrow(() -> new NotFoundException("Scenario niet gevonden: " + id));
     }
 
-    private RoomParticipant resolveParticipant(UUID evaluatorId, ScenarioDto.Evaluate request) {
+    private RoomParticipant resolveParticipant(UUID evaluatorId, ScenarioDto.Evaluate request,
+                                               boolean requireStartedRoom) {
         if (request.participantId() == null && request.roomCode() == null) return null;
         if (request.participantId() == null || request.roomCode() == null) {
             throw new BadRequestException("Roomcode en cursist zijn allebei verplicht.");
         }
 
-        return resolveParticipant(evaluatorId, request.roomCode(), request.participantId());
+        return resolveParticipant(evaluatorId, request.roomCode(), request.participantId(), requireStartedRoom);
     }
 
-    private RoomParticipant resolveParticipant(UUID evaluatorId, String roomCode, UUID participantId) {
+    private RoomParticipant resolveParticipant(UUID evaluatorId, String roomCode, UUID participantId,
+                                               boolean requireStartedRoom) {
         Room room = roomRepository.findByCode(roomCode.toUpperCase(Locale.ROOT))
                 .orElseThrow(() -> new NotFoundException("Room niet gevonden: " + roomCode));
         if (!room.getOwnerId().equals(evaluatorId)) {
-            throw new AccessDeniedException("Alleen de lector van de room kan feedback opslaan.");
+            throw new AccessDeniedException("Alleen de lector van de room heeft toegang tot feedback.");
         }
-        if (room.getStatus() != RoomStatus.STARTED) {
+        if (requireStartedRoom && room.getStatus() != RoomStatus.STARTED) {
             throw new BadRequestException("Feedback kan alleen tijdens een gestarte room worden opgeslagen.");
         }
-        return roomParticipantRepository.findByIdAndRoomId(participantId, room.getId())
+        if (!requireStartedRoom && room.getStatus() == RoomStatus.OPEN) {
+            throw new BadRequestException("Feedback is pas beschikbaar nadat de room is gestart.");
+        }
+        RoomParticipant participant = roomParticipantRepository.findByIdAndRoomId(participantId, room.getId())
                 .orElseThrow(() -> new NotFoundException("Cursist niet gevonden in deze room."));
+        if (participant.getUserId().equals(room.getOwnerId())) {
+            throw new BadRequestException("De lector kan niet als cursist worden beoordeeld.");
+        }
+        return participant;
     }
 
     private static ScenarioDto.Details toDetails(Scenario scenario) {

@@ -20,6 +20,7 @@ import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -148,15 +149,36 @@ class ScenarioControllerTest {
                 .andReturn().getResponse().getContentAsString();
         var participantId = objectMapper.readTree(participantResponse).path("id").asString();
         var scenarioId = createScenario(lector);
+        String participantEvaluationPath = SCENARIOS + "/{id}/evaluations/participant";
+
+        mockMvc.perform(get(participantEvaluationPath, scenarioId).with(lector)
+                        .param("roomCode", roomCode)
+                        .param("participantId", participantId))
+                .andExpect(status().isBadRequest());
 
         mockMvc.perform(post("/api/rooms/{code}/start", roomCode).with(lector))
                 .andExpect(status().isOk());
 
-        String participantEvaluationPath = SCENARIOS + "/{id}/evaluations/participant";
         mockMvc.perform(get(participantEvaluationPath, scenarioId).with(lector)
                         .param("roomCode", roomCode)
                         .param("participantId", participantId))
                 .andExpect(status().isNoContent());
+        mockMvc.perform(get(participantEvaluationPath, UUID.randomUUID()).with(lector)
+                        .param("roomCode", roomCode)
+                        .param("participantId", participantId))
+                .andExpect(status().isNotFound());
+
+        var membersResponse = mockMvc.perform(get("/api/rooms/{code}/members", roomCode).with(lector))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String hostParticipantId = null;
+        for (var member : objectMapper.readTree(membersResponse)) {
+            if (lectorId.toString().equals(member.path("userId").asString())) {
+                hostParticipantId = member.path("id").asString();
+                break;
+            }
+        }
+        org.junit.jupiter.api.Assertions.assertNotNull(hostParticipantId);
 
         var request = """
                 {
@@ -173,15 +195,29 @@ class ScenarioControllerTest {
                 .andExpect(jsonPath("$.results[1]").value(false))
                 .andReturn().getResponse().getContentAsString();
         var evaluationId = objectMapper.readTree(savedEvaluation).path("id").asString();
+
+        var updatedEvaluation = mockMvc.perform(post(SCENARIOS + "/{id}/evaluations", scenarioId).with(lector)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request.replace("[true, false]", "[null, true]")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(evaluationId))
+                .andExpect(jsonPath("$.results[0]").value(nullValue()))
+                .andExpect(jsonPath("$.results[1]").value(true))
+                .andReturn().getResponse().getContentAsString();
+        org.junit.jupiter.api.Assertions.assertEquals(evaluationId,
+                objectMapper.readTree(updatedEvaluation).path("id").asString());
+
         mockMvc.perform(get(SCENARIOS + "/{id}/evaluations/{evaluationId}", scenarioId, evaluationId).with(lector))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.participantId").value(participantId))
-                .andExpect(jsonPath("$.results[0]").value(true));
+                .andExpect(jsonPath("$.results[0]").value(nullValue()))
+                .andExpect(jsonPath("$.results[1]").value(true));
         mockMvc.perform(get(participantEvaluationPath, scenarioId).with(lector)
                         .param("roomCode", roomCode)
                         .param("participantId", participantId))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.results[0]").value(true));
+                .andExpect(jsonPath("$.results[0]").value(nullValue()))
+                .andExpect(jsonPath("$.results[1]").value(true));
         mockMvc.perform(get(participantEvaluationPath, scenarioId)
                         .with(auth("LECTOR", UUID.randomUUID()))
                         .param("roomCode", roomCode)
@@ -192,6 +228,28 @@ class ScenarioControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(request.replace(participantId, UUID.randomUUID().toString())))
                 .andExpect(status().isNotFound());
+
+        String hostRequest = """
+                {
+                    "roomCode": "%s",
+                    "participantId": "%s",
+                    "results": [true, false]
+                }
+                """.formatted(roomCode, hostParticipantId);
+        mockMvc.perform(post(SCENARIOS + "/{id}/evaluations", scenarioId).with(lector)
+                        .contentType(MediaType.APPLICATION_JSON).content(hostRequest))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(patch("/api/rooms/{code}/close", roomCode).with(lector))
+                .andExpect(status().isOk());
+        mockMvc.perform(get(participantEvaluationPath, scenarioId).with(lector)
+                        .param("roomCode", roomCode)
+                        .param("participantId", participantId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.results[1]").value(true));
+        mockMvc.perform(post(SCENARIOS + "/{id}/evaluations", scenarioId).with(lector)
+                        .contentType(MediaType.APPLICATION_JSON).content(request))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
