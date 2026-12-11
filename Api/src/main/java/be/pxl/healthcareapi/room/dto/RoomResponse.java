@@ -10,6 +10,7 @@ public record RoomResponse(
         String code,
         String name,
         String description,
+        String preHistory,
         LocalDateTime createdAt,
         RoomStatus status,
         UUID ownerId,

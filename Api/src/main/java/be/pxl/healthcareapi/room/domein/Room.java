@@ -29,6 +29,9 @@ public class Room {
     @Column(length = 1000)
     private String description;
 
+    @Column(length = 1000)
+    private String preHistory;
+
     @Column(nullable = false)
     private LocalDateTime createdAt;
 
@@ -72,5 +75,10 @@ public class Room {
 
     public void assignScenario(Scenario scenario) {
         this.scenario = scenario;
+    }
+
+    public void updatePatientInformation(String description, String preHistory) {
+        this.description = description;
+        this.preHistory = preHistory;
     }
 }

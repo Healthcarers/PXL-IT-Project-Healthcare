@@ -86,6 +86,7 @@ describe("LectorDashboardView.vue", () => {
     code: "48K7QX",
     name: "Reanimatie 2B",
     description: null,
+    preHistory: null,
     createdAt: "2026-01-01T10:00:00Z",
     status: "STARTED",
     ownerId: "lector-1",

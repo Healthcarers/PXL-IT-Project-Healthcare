@@ -106,6 +106,32 @@ public class RoomService {
     }
 
     @Transactional
+    public RoomResponse updateRoomInformation(
+            String code,
+            UUID userId,
+            String description,
+            String preHistory
+    ) {
+        Room room = findRoomForUpdate(code);
+
+        if (!room.getOwnerId().equals(userId)) {
+            throw new AccessDeniedException(
+                    "Alleen de host kan de roomgegevens wijzigen."
+            );
+        }
+
+        if (room.getStatus() == RoomStatus.CLOSED) {
+            throw new IllegalStateException(
+                    "De gegevens van een gesloten room kunnen niet worden gewijzigd."
+            );
+        }
+
+        room.updatePatientInformation(description, preHistory);
+        roomRepository.save(room);
+        return toRoomResponse(room);
+    }
+
+    @Transactional
     public RoomParticipant joinRoom(String code, UUID userId) {
         Room room = getRoomByCode(code);
 
@@ -213,6 +239,10 @@ public class RoomService {
     public RoomResponse getRoomDetails(String code) {
         Room room = getRoomByCode(code);
 
+        return toRoomResponse(room);
+    }
+
+    private RoomResponse toRoomResponse(Room room) {
         long participantCount =
                 roomParticipantRepository.countByRoomId(room.getId());
 
@@ -221,6 +251,7 @@ public class RoomService {
                 room.getCode(),
                 room.getName(),
                 room.getDescription(),
+                room.getPreHistory(),
                 room.getCreatedAt(),
                 room.getStatus(),
                 room.getOwnerId(),

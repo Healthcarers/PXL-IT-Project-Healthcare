@@ -19,6 +19,7 @@ vi.mock("../services/roomService", () => ({
     getScenario: vi.fn(),
     assignScenario: vi.fn(),
     getParticipants: vi.fn(),
+    updateInformation: vi.fn(),
   },
 }));
 vi.mock("../../scenario/services/scenarioService", () => ({
@@ -45,6 +46,7 @@ it.each([true, false])(
       code: "ABC123",
       name: "Testroom",
       description: null,
+      preHistory: null,
       status: "OPEN",
       ownerId: "host-1",
       createdAt: "2026-11-13T10:00:00",
@@ -133,6 +135,7 @@ it("sluit een gestarte room en keert na vijf seconden terug naar Room aanmaken",
     code: "ABC123",
     name: "Testroom",
     description: null,
+    preHistory: null,
     status: "STARTED",
     ownerId: "host-1",
     createdAt: "2026-11-13T10:00:00",
@@ -189,6 +192,7 @@ it("toont alleen gepubliceerde opties en bewaart de gekozen startwaarden bij de 
     code: "ABC123",
     name: "Testroom",
     description: "Testopdracht",
+    preHistory: "Voorgeschiedenis",
     status: "OPEN",
     ownerId: "host-1",
     createdAt: "2026-11-13T10:00:00",
@@ -262,6 +266,67 @@ it("toont alleen gepubliceerde opties en bewaart de gekozen startwaarden bij de 
   reopened.unmount();
 });
 
+it("slaat description en voorgeschiedenis op voor cursisten", async () => {
+  const room: Room = {
+    id: "room-1",
+    code: "ABC123",
+    name: "Testroom",
+    description: "Bestaande description",
+    preHistory: "Bestaande voorgeschiedenis",
+    status: "OPEN",
+    ownerId: "host-1",
+    createdAt: "2026-11-13T10:00:00",
+    participantCount: 1,
+  };
+  const updatedRoom: Room = {
+    ...room,
+    description: "Nieuwe description",
+    preHistory: "Nieuwe voorgeschiedenis",
+  };
+  const currentRoom = ref<Room | null>(room);
+  vi.mocked(useRoom).mockReturnValue({
+    currentRoom,
+    participants: ref([]),
+    loading: ref(false),
+    error: ref(null),
+    loadRoom: vi.fn(),
+    loadParticipants: vi.fn(),
+    closeRoom: vi.fn(),
+    clearRoom: vi.fn(),
+    createRoom: vi.fn(),
+    joinRoom: vi.fn(),
+    startRoom: vi.fn(),
+  });
+  vi.mocked(scenarioService.list).mockResolvedValue([]);
+  vi.mocked(roomService.getScenario).mockResolvedValue(undefined);
+  vi.mocked(roomService.updateInformation).mockResolvedValue(updatedRoom);
+
+  const wrapper = mount(HostDashboardView, { props: { code: room.code } });
+  try {
+    await flushPromises();
+    expect(wrapper.get<HTMLTextAreaElement>("#room-description").element.value).toBe(
+      "Bestaande description",
+    );
+    expect(wrapper.get<HTMLTextAreaElement>("#room-pre-history").element.value).toBe(
+      "Bestaande voorgeschiedenis",
+    );
+
+    await wrapper.get("#room-description").setValue(" Nieuwe description ");
+    await wrapper.get("#room-pre-history").setValue(" Nieuwe voorgeschiedenis ");
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+
+    expect(roomService.updateInformation).toHaveBeenCalledWith("ABC123", {
+      description: "Nieuwe description",
+      preHistory: "Nieuwe voorgeschiedenis",
+    });
+    expect(currentRoom.value).toEqual(updatedRoom);
+    expect(wrapper.text()).toContain("Roomgegevens opgeslagen.");
+  } finally {
+    wrapper.unmount();
+  }
+});
+
 it("ververst bij een WebSocket-signaal meteen en blijft automatisch verversen zonder verbinding", async () => {
   vi.useFakeTimers();
   const room: Room = {
@@ -269,6 +334,7 @@ it("ververst bij een WebSocket-signaal meteen en blijft automatisch verversen zo
     code: "ABC123",
     name: "Testroom",
     description: null,
+    preHistory: null,
     status: "OPEN",
     ownerId: "host-1",
     createdAt: "2026-11-13T10:00:00",

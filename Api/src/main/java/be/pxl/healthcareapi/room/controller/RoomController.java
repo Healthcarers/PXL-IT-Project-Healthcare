@@ -62,6 +62,20 @@ public class RoomController {
         );
     }
 
+    @PatchMapping("/{code}/details")
+    public RoomResponse updateRoomInformation(
+            @PathVariable String code,
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody UpdateRoomInformationRequest request
+    ) {
+        return roomService.updateRoomInformation(
+                code,
+                getUserIdFromJwt(jwt),
+                request.description(),
+                request.preHistory()
+        );
+    }
+
     public record CreateRoomRequest(
             @NotBlank(message = "Naam is verplicht")
             @Size(max = 255, message = "Naam mag maximaal 255 tekens bevatten")
@@ -69,6 +83,15 @@ public class RoomController {
 
             @Size(max = 1000, message = "Beschrijving mag maximaal 1000 tekens bevatten")
             String description
+    ) {
+    }
+
+    public record UpdateRoomInformationRequest(
+            @Size(max = 1000, message = "Beschrijving mag maximaal 1000 tekens bevatten")
+            String description,
+
+            @Size(max = 1000, message = "Voorgeschiedenis mag maximaal 1000 tekens bevatten")
+            String preHistory
     ) {
     }
 

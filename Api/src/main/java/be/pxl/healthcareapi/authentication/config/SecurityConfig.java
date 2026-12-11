@@ -50,6 +50,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/rooms")
                         .hasRole("LECTOR")
 
+                        .requestMatchers(HttpMethod.PATCH, "/api/rooms/*/details")
+                        .hasRole("LECTOR")
+
                         .requestMatchers(HttpMethod.POST, "/api/rooms/*/start")
                         .hasRole("LECTOR")
 

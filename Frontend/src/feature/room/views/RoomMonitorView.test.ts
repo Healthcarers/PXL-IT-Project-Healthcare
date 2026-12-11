@@ -23,6 +23,7 @@ it("verbergt de grafieken zodra de room sluit en navigeert na vijf seconden naar
     code: "ABC123",
     name: "Testroom",
     description: null,
+    preHistory: null,
     status: "STARTED",
     ownerId: "host-1",
     createdAt: "2026-11-13T10:00:00",
