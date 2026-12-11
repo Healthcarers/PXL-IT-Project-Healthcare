@@ -1,8 +1,8 @@
 package be.pxl.healthcareapi.vitals.services;
 
 import be.pxl.healthcareapi.vitals.domein.VitalsSnapshot;
-import be.pxl.healthcareapi.domein.rhythm.BeatTimeline;
-import be.pxl.healthcareapi.domein.rhythm.RhythmType;
+import be.pxl.healthcareapi.vitals.domein.rhythm.BeatTimeline;
+import be.pxl.healthcareapi.vitals.domein.rhythm.RhythmType;
 import be.pxl.healthcareapi.vitals.domein.waveforms.WaveformSource;
 import be.pxl.healthcareapi.vitals.repository.VitalsRepository;
 import be.pxl.healthcareapi.room.services.RoomSimulationOperations;

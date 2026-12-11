@@ -1,13 +1,13 @@
 package be.pxl.healthcareapi.vitals.services;
 
 import be.pxl.healthcareapi.vitals.domein.VitalsSnapshot;
-import be.pxl.healthcareapi.domein.rhythm.RhythmType;
-import be.pxl.healthcareapi.domein.waveforms.EcgSource;
+import be.pxl.healthcareapi.vitals.domein.rhythm.RhythmType;
+import be.pxl.healthcareapi.vitals.domein.waveforms.EcgSource;
 import be.pxl.healthcareapi.vitals.domein.waveforms.WaveformSource;
 import be.pxl.healthcareapi.vitals.dto.WaveformChunk;
 import be.pxl.healthcareapi.vitals.repository.VitalsRepository;
 import be.pxl.healthcareapi.room.services.RoomSimulationOperations;
-import be.pxl.healthcareapi.vitals.services.WaveformStreamService;
+import be.pxl.healthcareapi.room.services.RoomSimulationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

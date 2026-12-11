@@ -1,9 +1,9 @@
 package be.pxl.healthcareapi.vitals.domein.waveforms;
 
 import be.pxl.healthcareapi.vitals.domein.VitalsSnapshot;
-import be.pxl.healthcareapi.domein.rhythm.Beat;
-import be.pxl.healthcareapi.domein.rhythm.BeatTimeline;
-import be.pxl.healthcareapi.domein.rhythm.RhythmType;
+import be.pxl.healthcareapi.vitals.domein.rhythm.Beat;
+import be.pxl.healthcareapi.vitals.domein.rhythm.BeatTimeline;
+import be.pxl.healthcareapi.vitals.domein.rhythm.RhythmType;
 import org.springframework.stereotype.Component;
 
 @Component

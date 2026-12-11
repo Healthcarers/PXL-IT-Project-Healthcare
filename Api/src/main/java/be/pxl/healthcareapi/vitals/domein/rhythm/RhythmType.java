@@ -1,4 +1,4 @@
-package be.pxl.healthcareapi.domein.rhythm;
+package be.pxl.healthcareapi.vitals.domein.rhythm;
 
 public enum RhythmType {
     SINUS(new HeartRateRange(0, 75, 220));

@@ -1,9 +1,9 @@
 package be.pxl.healthcareapi.vitals.services;
 
 import be.pxl.healthcareapi.vitals.domein.VitalsSnapshot;
-import be.pxl.healthcareapi.domein.rhythm.BeatTimeline;
-import be.pxl.healthcareapi.domein.rhythm.RhythmType;
-import be.pxl.healthcareapi.domein.waveforms.BeatDrivenSource;
+import be.pxl.healthcareapi.vitals.domein.rhythm.BeatTimeline;
+import be.pxl.healthcareapi.vitals.domein.rhythm.RhythmType;
+import be.pxl.healthcareapi.vitals.domein.waveforms.BeatDrivenSource;
 import be.pxl.healthcareapi.vitals.domein.waveforms.WaveformSource;
 
 final class WaveformStream {

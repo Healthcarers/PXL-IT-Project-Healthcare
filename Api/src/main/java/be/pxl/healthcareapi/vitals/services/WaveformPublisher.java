@@ -1,8 +1,8 @@
 package be.pxl.healthcareapi.vitals.services;
 
 import be.pxl.healthcareapi.vitals.domein.VitalsSnapshot;
-import be.pxl.healthcareapi.domein.rhythm.BeatTimeline;
-import be.pxl.healthcareapi.domein.rhythm.RhythmType;
+import be.pxl.healthcareapi.vitals.domein.rhythm.BeatTimeline;
+import be.pxl.healthcareapi.vitals.domein.rhythm.RhythmType;
 import be.pxl.healthcareapi.vitals.dto.WaveformChunk;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;

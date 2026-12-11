@@ -1,7 +1,7 @@
 package be.pxl.healthcareapi.room.controller;
 
-import be.pxl.healthcareapi.dto.RhythmInfo;
-import be.pxl.healthcareapi.dto.RhythmRequest;
+import be.pxl.healthcareapi.vitals.dto.RhythmInfo;
+import be.pxl.healthcareapi.vitals.dto.RhythmRequest;
 import be.pxl.healthcareapi.vitals.dto.VitalsResponse;
 import be.pxl.healthcareapi.scenario.dto.LoadScenarioRequest;
 import be.pxl.healthcareapi.scenario.dto.SimulationControlRequest;

@@ -1,8 +1,7 @@
 package be.pxl.healthcareapi.vitals.domein.waveforms;
 
-import be.pxl.healthcareapi.domein.rhythm.BeatTimeline;
-import be.pxl.healthcareapi.domein.rhythm.RhythmType;
-import be.pxl.healthcareapi.vitals.domein.waveforms.EcgSource;
+import be.pxl.healthcareapi.vitals.domein.rhythm.BeatTimeline;
+import be.pxl.healthcareapi.vitals.domein.rhythm.RhythmType;
 import be.pxl.healthcareapi.vitals.domein.VitalsSnapshot;
 import org.junit.jupiter.api.Test;
 

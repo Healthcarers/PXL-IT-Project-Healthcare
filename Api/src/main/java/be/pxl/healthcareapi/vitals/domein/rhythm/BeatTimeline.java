@@ -1,4 +1,4 @@
-package be.pxl.healthcareapi.domein.rhythm;
+package be.pxl.healthcareapi.vitals.domein.rhythm;
 
 import java.util.ArrayList;
 import java.util.Collections;

@@ -1,6 +1,5 @@
-package be.pxl.healthcareapi.domain.rhythm;
+package be.pxl.healthcareapi.vitals.domein.rhythm;
 
-import be.pxl.healthcareapi.domein.rhythm.BeatTimeline;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;

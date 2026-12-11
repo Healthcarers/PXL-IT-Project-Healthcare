@@ -3,8 +3,8 @@ package be.pxl.healthcareapi.room.services;
 import be.pxl.healthcareapi.room.dto.RoomScenarioResponse;
 import be.pxl.healthcareapi.vitals.dto.VitalsResponse;
 import be.pxl.healthcareapi.vitals.domein.VitalsSnapshot;
-import be.pxl.healthcareapi.domein.rhythm.RhythmType;
-import be.pxl.healthcareapi.dto.RhythmInfo;
+import be.pxl.healthcareapi.vitals.domein.rhythm.RhythmType;
+import be.pxl.healthcareapi.vitals.dto.RhythmInfo;
 
 import java.util.function.LongSupplier;
 

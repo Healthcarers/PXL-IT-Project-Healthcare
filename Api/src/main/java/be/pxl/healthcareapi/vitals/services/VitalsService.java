@@ -3,7 +3,6 @@ package be.pxl.healthcareapi.vitals.services;
 import be.pxl.healthcareapi.vitals.domein.VitalsSnapshot;
 import be.pxl.healthcareapi.vitals.dto.VitalsUpdateRequest;
 import be.pxl.healthcareapi.vitals.repository.VitalsRepository;
-import be.pxl.healthcareapi.domein.VitalsSnapshot;
 import org.springframework.stereotype.Service;
 
 import java.util.function.ToDoubleFunction;

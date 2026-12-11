@@ -1,11 +1,12 @@
-package be.pxl.healthcareapi.controllers;
+package be.pxl.healthcareapi.room.controller;
 
-import be.pxl.healthcareapi.config.SecurityConfig;
-import be.pxl.healthcareapi.domein.VitalsSnapshot;
-import be.pxl.healthcareapi.domein.rhythm.RhythmType;
-import be.pxl.healthcareapi.dto.RhythmInfo;
-import be.pxl.healthcareapi.dto.VitalsResponse;
-import be.pxl.healthcareapi.services.RoomSimulationService;
+import be.pxl.healthcareapi.authentication.config.SecurityConfig;
+import be.pxl.healthcareapi.room.services.RoomSimulationOperations;
+import be.pxl.healthcareapi.room.services.RoomSimulationService;
+import be.pxl.healthcareapi.vitals.domein.VitalsSnapshot;
+import be.pxl.healthcareapi.vitals.domein.rhythm.RhythmType;
+import be.pxl.healthcareapi.vitals.dto.RhythmInfo;
+import be.pxl.healthcareapi.vitals.dto.VitalsResponse;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -38,7 +39,7 @@ class RoomSimulationControllerTest {
     private MockMvc mockMvc;
 
     @MockitoBean
-    private RoomSimulationService simulations;
+    private RoomSimulationOperations simulations;
 
     @MockitoBean
     private JwtDecoder jwtDecoder;

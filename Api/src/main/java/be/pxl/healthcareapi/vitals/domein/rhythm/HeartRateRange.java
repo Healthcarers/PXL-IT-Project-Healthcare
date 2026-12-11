@@ -1,4 +1,4 @@
-package be.pxl.healthcareapi.domein.rhythm;
+package be.pxl.healthcareapi.vitals.domein.rhythm;
 
 public record HeartRateRange(double min, double defaultBpm, double max) {
     public HeartRateRange {

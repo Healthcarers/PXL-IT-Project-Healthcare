@@ -4,9 +4,9 @@ import be.pxl.healthcareapi.room.domein.Room;
 import be.pxl.healthcareapi.room.domein.RoomStatus;
 import be.pxl.healthcareapi.scenario.domein.ScenarioStatus;
 import be.pxl.healthcareapi.vitals.domein.VitalsSnapshot;
-import be.pxl.healthcareapi.domein.rhythm.HeartRateRange;
-import be.pxl.healthcareapi.domein.rhythm.RhythmType;
-import be.pxl.healthcareapi.dto.RhythmInfo;
+import be.pxl.healthcareapi.vitals.domein.rhythm.HeartRateRange;
+import be.pxl.healthcareapi.vitals.domein.rhythm.RhythmType;
+import be.pxl.healthcareapi.vitals.dto.RhythmInfo;
 import be.pxl.healthcareapi.room.dto.RoomScenarioResponse;
 import be.pxl.healthcareapi.vitals.dto.VitalsUpdateRequest;
 import be.pxl.healthcareapi.vitals.dto.VitalsResponse;
@@ -85,6 +85,7 @@ public class RoomSimulationService implements RoomSimulationOperations {
     }
 
     @Transactional
+    @Override
     public RhythmInfo getRhythm(String code, UUID userId) {
         Room room = startedRoom(code);
         requireMember(room, userId);
@@ -129,6 +130,7 @@ public class RoomSimulationService implements RoomSimulationOperations {
     }
 
     @Transactional
+    @Override
     public State updateRhythm(String code, UUID userId, RhythmType type) {
         if (type == null) throw new IllegalArgumentException("Rhythm type is verplicht");
         Room room = hostRoom(code, userId);
@@ -239,6 +241,7 @@ public class RoomSimulationService implements RoomSimulationOperations {
         }));
     }
 
+    @Override
     public Map<String, StreamState> streamingStates() {
         Map<String, StreamState> visible = new HashMap<>();
         sessions.forEach((code, session) -> {
