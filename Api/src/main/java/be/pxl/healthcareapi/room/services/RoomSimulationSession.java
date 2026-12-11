@@ -18,6 +18,7 @@ final class RoomSimulationSession {
     long elapsed;
     long startedAt;
     long shockSequence;
+    Double pendingShockRecoveryHeartRate;
 
     RoomSimulationSession(RoomScenarioResponse scenario, VitalsSnapshot initial) {
         this.scenario = scenario;
@@ -51,6 +52,7 @@ final class RoomSimulationSession {
         status = RoomSimulationService.Status.READY;
         elapsed = 0;
         shockSequence++;
+        pendingShockRecoveryHeartRate = null;
         pendingScenario = null;
         pendingInitial = null;
         pendingVitals = null;

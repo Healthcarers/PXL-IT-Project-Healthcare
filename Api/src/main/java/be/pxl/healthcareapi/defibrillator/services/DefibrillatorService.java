@@ -3,7 +3,7 @@ package be.pxl.healthcareapi.defibrillator.services;
 import be.pxl.healthcareapi.vitals.domein.VitalsSnapshot;
 import be.pxl.healthcareapi.defibrillator.dto.DefibrillatorShockRequest;
 import be.pxl.healthcareapi.vitals.dto.VitalsResponse;
-import be.pxl.healthcareapi.vitals.repository.VitalsRepository;
+import be.pxl.healthcareapi.vitals.services.VitalsRampService;
 import be.pxl.healthcareapi.room.services.RoomSimulationOperations;
 import be.pxl.healthcareapi.room.services.RoomSimulationService;
 import jakarta.annotation.PreDestroy;
@@ -25,8 +25,8 @@ import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Verwerkt defibrillatorschokken voor zowel room-simulaties als de globale monitor:
- * zet de hartslag direct op 0 (flatline) en herstelt na 2 seconden naar de
- * gezonde scenario-basiswaarde of naar {@link VitalsSnapshot#defaults()}.
+ * zet de hartslag direct op 0 (flatline) en herstelt na 2 seconden terug naar de
+ * hartfrequentie van vóór de schok, met behoud van overige vitale parameters.
  */
 @Service
 public class DefibrillatorService {
@@ -35,15 +35,9 @@ public class DefibrillatorService {
     private static final String GLOBAL_RECOVERY_KEY = "__GLOBAL__";
     public static final Duration DEFAULT_RECOVERY_DELAY = Duration.ofSeconds(2);
 
-    private static final double MIN_HEALTHY_HEART_RATE = 50.0;
-    private static final double MAX_HEALTHY_HEART_RATE = 110.0;
-    private static final double MIN_HEALTHY_AMP_SCALE = 0.5;
-    private static final double MIN_HEALTHY_SPO2 = 90.0;
-    private static final double MIN_HEALTHY_SYS_IBP = 80.0;
-
     private record ScheduledRecovery(long sequence, ScheduledFuture<?> future) {}
 
-    private final VitalsRepository vitalsRepository;
+    private final VitalsRampService vitalsRampService;
     private final RoomSimulationOperations roomSimulationService;
     private final SimpMessagingTemplate messaging;
     private final ScheduledExecutorService scheduler;
@@ -55,10 +49,10 @@ public class DefibrillatorService {
     private final Map<String, ScheduledRecovery> pendingRecoveries = new ConcurrentHashMap<>();
 
     @Autowired
-    public DefibrillatorService(VitalsRepository vitalsRepository,
+    public DefibrillatorService(VitalsRampService vitalsRampService,
                                 RoomSimulationOperations roomSimulationService,
                                 SimpMessagingTemplate messaging) {
-        this(vitalsRepository,
+        this(vitalsRampService,
                 roomSimulationService,
                 messaging,
                 createDefaultScheduler(),
@@ -66,21 +60,21 @@ public class DefibrillatorService {
                 DEFAULT_RECOVERY_DELAY);
     }
 
-    DefibrillatorService(VitalsRepository vitalsRepository,
+    DefibrillatorService(VitalsRampService vitalsRampService,
                          RoomSimulationOperations roomSimulationService,
                          SimpMessagingTemplate messaging,
                          ScheduledExecutorService scheduler,
                          Duration recoveryDelay) {
-        this(vitalsRepository, roomSimulationService, messaging, scheduler, false, recoveryDelay);
+        this(vitalsRampService, roomSimulationService, messaging, scheduler, false, recoveryDelay);
     }
 
-    private DefibrillatorService(VitalsRepository vitalsRepository,
+    private DefibrillatorService(VitalsRampService vitalsRampService,
                                  RoomSimulationOperations roomSimulationService,
                                  SimpMessagingTemplate messaging,
                                  ScheduledExecutorService scheduler,
                                  boolean ownsScheduler,
                                  Duration recoveryDelay) {
-        this.vitalsRepository = vitalsRepository;
+        this.vitalsRampService = vitalsRampService;
         this.roomSimulationService = roomSimulationService;
         this.messaging = messaging;
         this.scheduler = scheduler;
@@ -124,19 +118,6 @@ public class DefibrillatorService {
         return deliverGlobalShock();
     }
 
-    static boolean isHealthyBaseline(VitalsSnapshot vitals) {
-        return vitals != null
-                && vitals.heartRate() >= MIN_HEALTHY_HEART_RATE
-                && vitals.heartRate() <= MAX_HEALTHY_HEART_RATE
-                && vitals.ampScale() >= MIN_HEALTHY_AMP_SCALE
-                && vitals.spo2() >= MIN_HEALTHY_SPO2
-                && vitals.sysIbp() >= MIN_HEALTHY_SYS_IBP;
-    }
-
-    static VitalsSnapshot resolveRecoveryTarget(VitalsSnapshot baseline) {
-        return isHealthyBaseline(baseline) ? baseline : VitalsSnapshot.defaults();
-    }
-
     int pendingRecoveryCount() {
         return pendingRecoveries.size();
     }
@@ -144,29 +125,27 @@ public class DefibrillatorService {
     private VitalsSnapshot deliverRoomShock(String roomCode, UUID userId) {
         RoomSimulationService.ShockFlatlineResult result =
                 roomSimulationService.startShockFlatline(roomCode, userId);
-        VitalsSnapshot recoveryTarget = resolveRecoveryTarget(result.scenarioBaseline());
 
         scheduleRecovery(result.roomCode(), result.shockSequence(), () ->
                 roomSimulationService.finishShockRecovery(
                         result.roomCode(),
                         result.shockSequence(),
-                        recoveryTarget
+                        result.preShockHeartRate()
                 )
         );
         return result.flatline();
     }
 
     private VitalsSnapshot deliverGlobalShock() {
-        VitalsSnapshot recoveryTarget = VitalsSnapshot.defaults();
         synchronized (globalShockLock) {
             long sequence = globalShockSequence.incrementAndGet();
-            VitalsSnapshot flatline = vitalsRepository.update(current -> withHeartRate(current, 0.0));
-            broadcastGlobal(flatline);
+            VitalsRampService.ShockResult result = vitalsRampService.startShockFlatline();
+            broadcastGlobal(result.flatline());
 
             scheduleRecovery(GLOBAL_RECOVERY_KEY, sequence, () ->
-                    completeGlobalRecovery(sequence, recoveryTarget)
+                    completeGlobalRecovery(sequence, result.heartRateGeneration(), result.previousHeartRate())
             );
-            return flatline;
+            return result.flatline();
         }
     }
 
@@ -190,13 +169,15 @@ public class DefibrillatorService {
         });
     }
 
-    private void completeGlobalRecovery(long sequence, VitalsSnapshot recoveryTarget) {
+    private void completeGlobalRecovery(long sequence, long heartRateGeneration, double recoveredHeartRate) {
         synchronized (globalShockLock) {
             if (globalShockSequence.get() != sequence) {
                 return;
             }
-            VitalsSnapshot restored = vitalsRepository.update(ignored -> recoveryTarget);
-            broadcastGlobal(restored);
+            VitalsSnapshot restored = vitalsRampService.finishShockRecovery(heartRateGeneration, recoveredHeartRate);
+            if (restored != null) {
+                broadcastGlobal(restored);
+            }
         }
     }
 
@@ -206,20 +187,6 @@ public class DefibrillatorService {
         } catch (RuntimeException exception) {
             log.error("Herstel van hartritme na defibrillatorschok is mislukt", exception);
         }
-    }
-
-    private static VitalsSnapshot withHeartRate(VitalsSnapshot current, double heartRate) {
-        VitalsSnapshot base = current != null ? current : VitalsSnapshot.defaults();
-        return new VitalsSnapshot(
-                heartRate,
-                base.spo2(),
-                base.respRate(),
-                base.etco2(),
-                base.ampScale(),
-                base.sysIbp(),
-                base.diasIbp(),
-                base.temperature()
-        );
     }
 
     private void broadcastGlobal(VitalsSnapshot snapshot) {
