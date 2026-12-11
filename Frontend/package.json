@@ -28,7 +28,7 @@
     "@playwright/test": "^1.65.1",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/vue": "^8.1.0",
-    "@types/node": "^24.19.2",
+    "@types/node": "^26.6.11",
     "@vitejs/plugin-vue": "^6.1.0",
     "@vitest/coverage-v8": "^5.0.5",
     "@vue/test-utils": "^2.5.1",
