@@ -118,6 +118,11 @@ async function save(event: SubmitEvent) {
     error.value = "Vul alle basiswaarden in.";
     return;
   }
+  if (diasIbp > 0 && diasIbp >= sysIbp) {
+    error.value =
+      "De diastolische bloeddruk moet lager zijn dan de systolische bloeddruk.";
+    return;
+  }
 
   const request = version;
   saving.value = true;

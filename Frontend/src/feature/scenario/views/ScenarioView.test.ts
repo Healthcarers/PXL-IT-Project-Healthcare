@@ -101,6 +101,24 @@ describe("ScenarioView", () => {
     );
   });
 
+  it("weigert een diastolische bloeddruk die gelijk aan of hoger is dan de systolische", async () => {
+    const wrapper = mount(ScenarioView, { global: { stubs: ["RouterLink"] } });
+    await wrapper.get("#scenario-name").setValue(draft.name);
+    await wrapper.get("#scenario-description").setValue(draft.description);
+    await wrapper.get("#vital-sysIbp").setValue("120");
+
+    for (const dias of ["120", "130"]) {
+      await wrapper.get("#vital-diasIbp").setValue(dias);
+      await wrapper.get("form").trigger("submit");
+      await flushPromises();
+
+      expect(wrapper.get('[role="alert"]').text()).toContain(
+        "diastolische bloeddruk moet lager zijn",
+      );
+    }
+    expect(scenarioService.save).not.toHaveBeenCalled();
+  });
+
   it("toont een gepubliceerd scenario zonder bewerk- of publicatieacties", async () => {
     vi.mocked(scenarioService.get).mockResolvedValue({
       ...draft,
