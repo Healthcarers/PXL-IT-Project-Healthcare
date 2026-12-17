@@ -1,6 +1,6 @@
 {
-  "name": "Test",
-  "short_name": "Test",
+  "name": "Defibrillator Sim",
+  "short_name": "Defib Sim",
   "icons": [
     {
       "src": "/pwa-192x192.png",
@@ -29,7 +29,7 @@
   ],
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#FFFFFF",
-  "theme_color": "#FFFFFF",
-  "description": "T"
+  "background_color": "#111827",
+  "theme_color": "#111827",
+  "description": "Defibrillator-simulaties beheren en uitvoeren."
 }

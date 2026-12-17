@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { RouterLink, RouterView, useRoute } from "vue-router";
 import ConfirmModal from "./components/ConfirmModal.vue";
-import { useAuthStore } from "./stores/Authstore";
+import { useAuthStore } from "./feature/login/store/Authstore.ts";
 import router from "./router/index.ts";
 
 const route = useRoute();
@@ -83,7 +83,13 @@ onUnmounted(() => {
 
 <template>
   <div
-    :class="showCursistNav ? (route.name === 'monitor' ? 'flex h-dvh flex-col overflow-hidden' : 'grid min-h-dvh grid-rows-[auto_1fr]') : 'contents'"
+    :class="
+      showCursistNav
+        ? route.name === 'monitor'
+          ? 'flex h-dvh flex-col overflow-hidden'
+          : 'grid min-h-dvh grid-rows-[auto_1fr]'
+        : 'contents'
+    "
   >
     <header
       v-if="(showLectorNav && !isLectorDashboard) || showCursistNav"

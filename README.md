@@ -30,9 +30,13 @@ Na bevestiging en een geslaagde start opent het lectordashboard voor dezelfde ro
 Bij hervatten opent een open room het hostdashboard en een gestarte room
 het lectordashboard.
 Het lectordashboard gebruikt één compacte header in plaats van de algemene navbar.
-Links staan de roomcode, lectornaam en cursistenteller; rechts staan **Room sluiten**
-en **Lector**. **Lector** opent de account-dropdown met **Uitloggen** en een bevestiging;
-de daadwerkelijke uitlogactie is nog niet gekoppeld. Ook sluiten vraagt om bevestiging.
+Links staan de roomcode, lectornaam en cursistenteller; rechts staan **Feedback geven**,
+**Room sluiten** en **Lector**. **Feedback geven** vervangt het live cursistenscherm
+door het feedbackformulier voor de actieve simulatie en een cursist uit de deelnemerslijst.
+Beoordelingen en opmerkingen worden per cursist opgeslagen en opnieuw geladen wanneer
+het feedbackformulier wordt geopend. **Lector** opent de account-dropdown met
+**Uitloggen** en een bevestiging; de daadwerkelijke uitlogactie is nog niet gekoppeld.
+Ook sluiten vraagt om bevestiging.
 
 Bij een open room krijgt het hostdashboard na elke geslaagde deelname een
 WebSocket-signaal en haalt het meteen de deelnemerslijst opnieuw op. Het
@@ -105,9 +109,11 @@ nodig.
 | `GET` | `/api/scenarios` | Scenario's ophalen |
 | `GET` | `/api/scenarios/{scenarioId}` | Scenario en checklist ophalen |
 | `PUT` | `/api/scenarios/{scenarioId}` | Concept wijzigen of publiceren |
+| `POST` | `/api/scenarios/{scenarioId}/feedback-items` | Feedbackitem toevoegen aan gepubliceerd scenario |
 | `DELETE` | `/api/scenarios/{scenarioId}` | Scenario en alle bijbehorende beoordelingen definitief verwijderen |
 | `POST` | `/api/scenarios/{scenarioId}/evaluations` | Handmatige beoordeling opslaan |
 | `GET` | `/api/scenarios/{scenarioId}/evaluations/{evaluationId}` | Eigen beoordeling ophalen |
+| `GET` | `/api/scenarios/{scenarioId}/evaluations/participant?roomCode={code}&participantId={id}` | Laatste beoordeling voor een cursist ophalen |
 
 Voorbeeld voor `POST /api/scenarios`:
 
@@ -151,16 +157,29 @@ concept bewerken of een gepubliceerd scenario bekijken. Stuur bij het
 aanmaken of bijwerken `DRAFT` om als concept op te slaan, of `PUBLISHED` om
 te publiceren. Zonder status wordt het scenario meteen gepubliceerd, zoals
 bij de oorspronkelijke API. Alleen gepubliceerde scenario's kunnen worden
-beoordeeld; hun checklist kan daarna niet meer worden gewijzigd.
+beoordeeld. Een gepubliceerde checklist kan niet worden bewerkt of verkleind,
+maar via het feedbackscherm kunnen er wel nieuwe items aan worden toegevoegd.
 
 Via het scenario-overzicht kan een lector zowel concepten als gepubliceerde
 scenario’s verwijderen. Na bevestiging worden ook alle bijbehorende beoordelingen
 definitief verwijderd.
 
-Voor een beoordeling stuurt de lector bijvoorbeeld `{"results": [true, false]}`.
-Geef precies één resultaat per feedbackitem, in dezelfde volgorde: `true` betekent
-behaald, `false` betekent niet behaald. Elke beoordeling krijgt een eigen ID en
-wordt apart opgeslagen.
+Voor een beoordeling stuurt de lector precies één resultaat per feedbackitem, in
+dezelfde volgorde: `true` betekent behaald, `false` betekent niet behaald. Voor
+feedback per cursist bevat de aanvraag ook de roomcode, het `id` van de cursist uit
+`GET /api/rooms/{code}/members` en optionele opmerkingen in dezelfde volgorde:
+
+```json
+{
+  "roomCode": "48K7QX",
+  "participantId": "room-participant-id",
+  "results": [true, false],
+  "comments": ["Goed uitgevoerd", "Oefen dit nog eens"]
+}
+```
+
+De room moet gestart zijn en de ingelogde lector moet de room beheren. Elke beoordeling
+krijgt een eigen ID en wordt apart opgeslagen.
 
 ## Frontend
 

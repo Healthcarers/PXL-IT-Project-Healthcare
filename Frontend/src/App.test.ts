@@ -16,10 +16,10 @@ const published = {
   initialVitals: { heartRate: 105, spo2: 98, respRate: 15, sysBp: 120, diasBp: 80 },
 }
 
-vi.mock('./stores/Authstore', () => ({ useAuthStore: () => auth }))
-vi.mock('./services/roomService', () => ({ roomService: rooms }))
-vi.mock('./services/scenarioService', () => ({ scenarioService: scenarios }))
-vi.mock('./views/HostDashboardView.vue', () => ({
+vi.mock('./feature/login/store/Authstore', () => ({ useAuthStore: () => auth }))
+vi.mock('./feature/room/services/roomService', () => ({ roomService: rooms }))
+vi.mock('./feature/scenario/services/scenarioService', () => ({ scenarioService: scenarios }))
+vi.mock('./feature/room/views/HostDashboardView.vue', () => ({
   default: { props: ['code'], template: '<h1>Hostdashboard {{ code }}</h1>' },
 }))
 
