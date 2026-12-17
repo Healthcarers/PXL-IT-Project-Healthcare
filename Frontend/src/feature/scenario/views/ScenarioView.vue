@@ -95,10 +95,6 @@ async function save(event: SubmitEvent) {
     error.value = "Voeg het getypte feedbackitem eerst toe aan de checklist.";
     return;
   }
-  if (!feedbackItems.value.length) {
-    error.value = "Voeg minstens één feedbackitem toe.";
-    return;
-  }
   const {
     heartRate,
     spo2,
@@ -284,7 +280,7 @@ watch(
               </div>
             </div>
 
-            <h2 class="font-bold">Feedbackitems *</h2>
+            <h2 class="font-bold">Feedbackitems</h2>
             <ul
               v-if="feedbackItems.length"
               class="space-y-2"

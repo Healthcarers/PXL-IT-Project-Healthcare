@@ -97,6 +97,13 @@ const router = createRouter({
       meta: { requiresAuth: true, role: "LECTOR" },
     },
     {
+      path: '/host/rooms/:code/feedback',
+      name: 'lector-feedback',
+      component: () => import('../feature/lector/views/FeedbackView.vue'),
+      props: true,
+      meta: { requiresAuth: true, role: 'LECTOR' },
+    },
+    {
       path: "/admin",
       name: "admin",
       component: AdminDashboardView,

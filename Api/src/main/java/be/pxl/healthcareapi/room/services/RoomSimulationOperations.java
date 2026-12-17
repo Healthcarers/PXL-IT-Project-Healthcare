@@ -24,5 +24,5 @@ public interface RoomSimulationOperations {
 
     RoomSimulationService.ShockFlatlineResult startShockFlatline(String code, UUID userId);
 
-    void finishShockRecovery(String roomCode, long expectedSequence, VitalsSnapshot target);
+    void finishShockRecovery(String roomCode, long expectedSequence, double recoveredHeartRate);
 }

@@ -15,4 +15,8 @@ public record VitalsSnapshot(double heartRate, double spo2, double respRate, dou
     public static VitalsSnapshot defaults() {
         return new VitalsSnapshot(75, 98, 15, 38, 1.0, 120, 80, DEFAULT_TEMPERATURE);
     }
+
+    public VitalsSnapshot withHeartRate(double nextHeartRate) {
+        return new VitalsSnapshot(nextHeartRate, spo2, respRate, etco2, ampScale, sysIbp, diasIbp, temperature);
+    }
 }

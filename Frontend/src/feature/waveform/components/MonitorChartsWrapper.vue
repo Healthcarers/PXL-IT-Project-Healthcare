@@ -23,9 +23,9 @@ withDefaults(defineProps<{
       data-testid="secondary-charts"
       class="flex min-h-0 flex-[3] flex-col gap-3.5"
     >
-      <SpO2Panel :preview="preview" class="flex-1" />
-      <Etco2Panel :preview="preview" class="flex-1" />
-      <IbpPanel :preview="preview" class="flex-1" />
+      <SpO2Panel :preview="preview" :paused="showDefibrillator" class="flex-1" />
+      <Etco2Panel :preview="preview" :paused="showDefibrillator" class="flex-1" />
+      <IbpPanel :preview="preview" :paused="showDefibrillator" class="flex-1" />
     </div>
 
     <div

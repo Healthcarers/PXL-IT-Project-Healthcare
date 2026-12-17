@@ -1,11 +1,11 @@
 package be.pxl.healthcareapi.defibrillator.services;
 
-import be.pxl.healthcareapi.defibrillator.services.DefibrillatorService;
 import be.pxl.healthcareapi.vitals.domein.VitalsSnapshot;
 import be.pxl.healthcareapi.defibrillator.dto.DefibrillatorShockRequest;
 import be.pxl.healthcareapi.vitals.dto.VitalsResponse;
 import be.pxl.healthcareapi.exception.NotFoundException;
 import be.pxl.healthcareapi.vitals.repository.VitalsRepository;
+import be.pxl.healthcareapi.vitals.services.VitalsRampService;
 import be.pxl.healthcareapi.room.services.RoomSimulationOperations;
 import be.pxl.healthcareapi.room.services.RoomSimulationService;
 import org.junit.jupiter.api.Test;
@@ -20,8 +20,6 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.UnaryOperator;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -42,7 +40,7 @@ class DefibrillatorServiceTest {
     private final UUID userId = UUID.randomUUID();
 
     @Mock
-    private VitalsRepository vitalsRepository;
+    private VitalsRampService vitalsRampService;
 
     @Mock
     private RoomSimulationOperations roomSimulationService;
@@ -54,22 +52,17 @@ class DefibrillatorServiceTest {
     private ScheduledExecutorService scheduler;
 
     private DefibrillatorService createService() {
+        return createService(vitalsRampService);
+    }
+
+    private DefibrillatorService createService(VitalsRampService rampService) {
         return new DefibrillatorService(
-                vitalsRepository,
+                rampService,
                 roomSimulationService,
                 messaging,
                 scheduler,
                 DefibrillatorService.DEFAULT_RECOVERY_DELAY
         );
-    }
-
-    private AtomicReference<VitalsSnapshot> stubRepositoryState(VitalsSnapshot initial) {
-        AtomicReference<VitalsSnapshot> state = new AtomicReference<>(initial);
-        when(vitalsRepository.update(any())).thenAnswer(invocation -> {
-            UnaryOperator<VitalsSnapshot> change = invocation.getArgument(0);
-            return state.updateAndGet(change);
-        });
-        return state;
     }
 
     private ScheduledFuture<?> stubScheduledTask() {
@@ -79,12 +72,11 @@ class DefibrillatorServiceTest {
     }
 
     @Test
-    void deliverRoomShockFlatlinesAndRestoresHealthyScenarioBaselineAndCleansMapAfterTwoSeconds() {
-        VitalsSnapshot flatline = new VitalsSnapshot(0, 91, 22, 30, 0.8, 95, 60, 36.7);
-        VitalsSnapshot healthyScenarioBaseline = new VitalsSnapshot(72, 99, 14, 39, 1.2, 118, 76, 36.8);
+    void deliverRoomShockFlatlinesAndRestoresPreShockHeartRateAndCleansMapAfterTwoSeconds() {
+        VitalsSnapshot flatline = new VitalsSnapshot(0, 84, 24, 28, 0.4, 70, 45, 38.2);
 
         when(roomSimulationService.startShockFlatline("abc123", userId)).thenReturn(
-                new RoomSimulationService.ShockFlatlineResult("ABC123", 1L, flatline, healthyScenarioBaseline)
+                new RoomSimulationService.ShockFlatlineResult("ABC123", 1L, flatline, 132.0)
         );
         stubScheduledTask();
 
@@ -94,23 +86,22 @@ class DefibrillatorServiceTest {
         assertThat(immediate).isEqualTo(flatline);
         assertThat(service.pendingRecoveryCount()).isEqualTo(1);
         verify(roomSimulationService).startShockFlatline("abc123", userId);
-        verifyNoInteractions(vitalsRepository, messaging);
+        verifyNoInteractions(vitalsRampService, messaging);
 
         ArgumentCaptor<Runnable> taskCaptor = ArgumentCaptor.forClass(Runnable.class);
         verify(scheduler).schedule(taskCaptor.capture(), eq(2000L), eq(TimeUnit.MILLISECONDS));
 
         taskCaptor.getValue().run();
-        verify(roomSimulationService).finishShockRecovery("ABC123", 1L, healthyScenarioBaseline);
+        verify(roomSimulationService).finishShockRecovery("ABC123", 1L, 132.0);
         assertThat(service.pendingRecoveryCount()).isZero();
     }
 
     @Test
-    void deliverRoomShockUsesDefaultsSafetyNetWhenScenarioBaselineIsCritical() {
+    void deliverRoomShockRestoresCriticalPreShockHeartRateInsteadOfDefaults() {
         VitalsSnapshot flatline = new VitalsSnapshot(0, 84, 24, 28, 0.4, 70, 45, 36.5);
-        VitalsSnapshot criticalScenarioBaseline = new VitalsSnapshot(195, 84, 24, 28, 0.4, 70, 45, 36.5);
 
         when(roomSimulationService.startShockFlatline("ABC123", userId)).thenReturn(
-                new RoomSimulationService.ShockFlatlineResult("ABC123", 2L, flatline, criticalScenarioBaseline)
+                new RoomSimulationService.ShockFlatlineResult("ABC123", 2L, flatline, 195.0)
         );
         stubScheduledTask();
 
@@ -120,7 +111,7 @@ class DefibrillatorServiceTest {
         verify(scheduler).schedule(taskCaptor.capture(), eq(2000L), eq(TimeUnit.MILLISECONDS));
 
         taskCaptor.getValue().run();
-        verify(roomSimulationService).finishShockRecovery("ABC123", 2L, VitalsSnapshot.defaults());
+        verify(roomSimulationService).finishShockRecovery("ABC123", 2L, 195.0);
     }
 
     @Test
@@ -136,11 +127,11 @@ class DefibrillatorServiceTest {
 
         VitalsSnapshot flatline = new VitalsSnapshot(0, 95, 16, 38, 1.0, 120, 80, 36.5);
         when(roomSimulationService.startShockFlatline("RM1", userId)).thenReturn(
-                new RoomSimulationService.ShockFlatlineResult("RM1", 1L, flatline, VitalsSnapshot.defaults()),
-                new RoomSimulationService.ShockFlatlineResult("RM1", 2L, flatline, VitalsSnapshot.defaults())
+                new RoomSimulationService.ShockFlatlineResult("RM1", 1L, flatline, 75.0),
+                new RoomSimulationService.ShockFlatlineResult("RM1", 2L, flatline, 75.0)
         );
         when(roomSimulationService.startShockFlatline("RM2", userId)).thenReturn(
-                new RoomSimulationService.ShockFlatlineResult("RM2", 1L, flatline, VitalsSnapshot.defaults())
+                new RoomSimulationService.ShockFlatlineResult("RM2", 1L, flatline, 75.0)
         );
 
         DefibrillatorService service = createService();
@@ -170,9 +161,9 @@ class DefibrillatorServiceTest {
             if (callCount.getAndIncrement() == 0) {
                 // Simuleer een nieuwere schok die seq=2 al ingepland krijgt voordat seq=1 bij scheduleRecovery komt
                 service.deliverShock(new DefibrillatorShockRequest(200, "RACE01"), userId);
-                return new RoomSimulationService.ShockFlatlineResult("RACE01", 1L, flatline, VitalsSnapshot.defaults());
+                return new RoomSimulationService.ShockFlatlineResult("RACE01", 1L, flatline, 75.0);
             }
-            return new RoomSimulationService.ShockFlatlineResult("RACE01", 2L, flatline, VitalsSnapshot.defaults());
+            return new RoomSimulationService.ShockFlatlineResult("RACE01", 2L, flatline, 75.0);
         });
 
         service.deliverShock(new DefibrillatorShockRequest(150, "RACE01"), userId);
@@ -187,10 +178,10 @@ class DefibrillatorServiceTest {
     void finallyCleansPendingRecoveryEntryEvenWhenRecoveryTaskThrows() {
         VitalsSnapshot flatline = new VitalsSnapshot(0, 95, 16, 38, 1.0, 120, 80, 36.5);
         when(roomSimulationService.startShockFlatline("ERR01", userId)).thenReturn(
-                new RoomSimulationService.ShockFlatlineResult("ERR01", 1L, flatline, VitalsSnapshot.defaults())
+                new RoomSimulationService.ShockFlatlineResult("ERR01", 1L, flatline, 75.0)
         );
         doThrow(new RuntimeException("Simulated error"))
-                .when(roomSimulationService).finishShockRecovery("ERR01", 1L, VitalsSnapshot.defaults());
+                .when(roomSimulationService).finishShockRecovery("ERR01", 1L, 75.0);
         stubScheduledTask();
 
         DefibrillatorService service = createService();
@@ -205,34 +196,47 @@ class DefibrillatorServiceTest {
     }
 
     @Test
-    void deliverGlobalShockWhenNoRoomCodeSetsFlatlineAndRestoresDefaultsAfterTwoSeconds() {
-        AtomicReference<VitalsSnapshot> state = stubRepositoryState(
-                new VitalsSnapshot(180, 93, 18, 35, 1.0, 110, 70, 36.6)
-        );
+    void deliverGlobalShockWhenNoRoomCodeSetsFlatlineAndRestoresPreShockHeartRateWithoutRampingBackUp() {
+        VitalsRepository realRepo = new VitalsRepository();
+        VitalsSnapshot preShock = new VitalsSnapshot(180, 88, 22, 42, 1.2, 95, 62, 38.4);
+        realRepo.update(ignored -> preShock);
+        VitalsRampService realRamp = new VitalsRampService(realRepo, messaging);
+        realRamp.setTarget(preShock);
         stubScheduledTask();
 
-        DefibrillatorService service = createService();
+        DefibrillatorService service = createService(realRamp);
         VitalsSnapshot immediate = service.deliverShock(new DefibrillatorShockRequest(150, "  "), userId);
 
-        assertThat(immediate.heartRate()).isZero();
-        assertThat(immediate.spo2()).isEqualTo(93);
+        assertThat(immediate).isEqualTo(preShock.withHeartRate(0.0));
         verifyNoInteractions(roomSimulationService);
         verify(messaging).convertAndSend("/topic/vitals", VitalsResponse.from(immediate));
+
+        // Ramping tick tijdens de 2s flatline mag de hartslag NIET omhoog trekken
+        realRamp.tick();
+        assertThat(realRepo.current().heartRate()).isZero();
 
         ArgumentCaptor<Runnable> taskCaptor = ArgumentCaptor.forClass(Runnable.class);
         verify(scheduler).schedule(taskCaptor.capture(), eq(2000L), eq(TimeUnit.MILLISECONDS));
 
         taskCaptor.getValue().run();
-        assertThat(state.get()).isEqualTo(VitalsSnapshot.defaults());
-        verify(messaging).convertAndSend("/topic/vitals", VitalsResponse.from(VitalsSnapshot.defaults()));
+        // Direct na 2s flatline springt de waarde meteen terug naar pre-shock zonder omhoog te rampen
+        assertThat(realRepo.current()).isEqualTo(preShock);
+        assertThat(realRamp.target()).isEqualTo(preShock);
+        verify(messaging).convertAndSend("/topic/vitals", VitalsResponse.from(preShock));
         assertThat(service.pendingRecoveryCount()).isZero();
+
+        realRamp.tick();
+        assertThat(realRepo.current()).isEqualTo(preShock);
     }
 
     @Test
     void secondGlobalShockCancelsPendingRecoveryAndIgnoresStaleTimer() {
-        AtomicReference<VitalsSnapshot> state = stubRepositoryState(
-                new VitalsSnapshot(170, 95, 16, 35, 1.0, 110, 70, 36.5)
-        );
+        VitalsRepository realRepo = new VitalsRepository();
+        VitalsSnapshot preShock = new VitalsSnapshot(170, 91, 18, 34, 1.1, 108, 68, 37.2);
+        realRepo.update(ignored -> preShock);
+        VitalsRampService realRamp = new VitalsRampService(realRepo, messaging);
+        realRamp.setTarget(preShock);
+
         ScheduledFuture<?> firstFuture = mock(ScheduledFuture.class);
         ScheduledFuture<?> secondFuture = mock(ScheduledFuture.class);
         doReturn(firstFuture)
@@ -240,7 +244,7 @@ class DefibrillatorServiceTest {
                 .when(scheduler)
                 .schedule(any(Runnable.class), eq(2000L), eq(TimeUnit.MILLISECONDS));
 
-        DefibrillatorService service = createService();
+        DefibrillatorService service = createService(realRamp);
         service.deliverShock(new DefibrillatorShockRequest(150, null), userId);
         service.deliverShock(new DefibrillatorShockRequest(200, null), userId);
 
@@ -250,12 +254,17 @@ class DefibrillatorServiceTest {
         verify(scheduler, times(2)).schedule(taskCaptor.capture(), eq(2000L), eq(TimeUnit.MILLISECONDS));
 
         taskCaptor.getAllValues().get(0).run();
-        assertThat(state.get().heartRate()).isZero();
+        assertThat(realRepo.current().heartRate()).isZero();
+        assertThat(realRamp.target().heartRate()).isZero();
         assertThat(service.pendingRecoveryCount()).isEqualTo(1);
 
         taskCaptor.getAllValues().get(1).run();
-        assertThat(state.get()).isEqualTo(VitalsSnapshot.defaults());
+        assertThat(realRepo.current()).isEqualTo(preShock);
+        assertThat(realRamp.target()).isEqualTo(preShock);
         assertThat(service.pendingRecoveryCount()).isZero();
+
+        realRamp.tick();
+        assertThat(realRepo.current()).isEqualTo(preShock);
     }
 
     @Test
@@ -266,6 +275,6 @@ class DefibrillatorServiceTest {
         assertThatThrownBy(() -> createService().deliverShock(new DefibrillatorShockRequest(150, "MISS01"), userId))
                 .isInstanceOf(NotFoundException.class);
 
-        verifyNoInteractions(scheduler, vitalsRepository, messaging);
+        verifyNoInteractions(scheduler, vitalsRampService, messaging);
     }
 }

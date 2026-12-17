@@ -22,9 +22,14 @@ public class VitalsRampService {
     private static final double IBP_PER_S = 10;
     private static final double TEMP_PER_S = 0.2;
 
+    public record ShockResult(double previousHeartRate, VitalsSnapshot flatline, long heartRateGeneration) {}
+
     private final VitalsRepository repository;
     private final SimpMessagingTemplate messaging;
     private final AtomicReference<VitalsSnapshot> target;
+    private long heartRateGeneration = 0;
+    private Long pendingShockGeneration = null;
+    private Double pendingShockHeartRate = null;
 
     public VitalsRampService(VitalsRepository repository, SimpMessagingTemplate messaging) {
         this.repository = repository;
@@ -32,16 +37,53 @@ public class VitalsRampService {
         this.target = new AtomicReference<>(repository.current());
     }
 
-    public VitalsSnapshot target() {
+    public synchronized VitalsSnapshot target() {
         return target.get();
     }
 
-    public void setTarget(VitalsSnapshot newTarget) {
-        target.set(newTarget);
+    public synchronized void setTarget(VitalsSnapshot newTarget) {
+        VitalsSnapshot previous = target.getAndSet(newTarget);
+        if (previous == null || Double.compare(previous.heartRate(), newTarget.heartRate()) != 0) {
+            heartRateGeneration++;
+            pendingShockGeneration = null;
+            pendingShockHeartRate = null;
+        }
+    }
+
+    public synchronized ShockResult startShockFlatline() {
+        VitalsSnapshot current = repository.current();
+        double previousHeartRate = (pendingShockGeneration != null
+                && pendingShockGeneration == heartRateGeneration
+                && pendingShockHeartRate != null)
+                ? pendingShockHeartRate
+                : (current != null ? current.heartRate() : VitalsSnapshot.defaults().heartRate());
+        heartRateGeneration++;
+        pendingShockGeneration = heartRateGeneration;
+        pendingShockHeartRate = previousHeartRate;
+        VitalsSnapshot flatline = repository.update(existing ->
+                (existing != null ? existing : VitalsSnapshot.defaults()).withHeartRate(0.0));
+        target.updateAndGet(goal -> (goal != null ? goal : flatline).withHeartRate(0.0));
+        return new ShockResult(previousHeartRate, flatline, heartRateGeneration);
+    }
+
+    /**
+     * Herstelt zowel de live hartfrequentie als het ramp-doel direct naar de pre-schok waarde
+     * zodat de hartfrequentie na de flatline niet omhoog rampt.
+     */
+    public synchronized VitalsSnapshot finishShockRecovery(long expectedGeneration, double recoveredHeartRate) {
+        if (heartRateGeneration != expectedGeneration) {
+            return null;
+        }
+        pendingShockGeneration = null;
+        pendingShockHeartRate = null;
+        VitalsSnapshot restored = repository.update(existing ->
+                (existing != null ? existing : VitalsSnapshot.defaults()).withHeartRate(recoveredHeartRate));
+        target.updateAndGet(goal -> (goal != null ? goal : restored).withHeartRate(recoveredHeartRate));
+        return restored;
     }
 
     @Scheduled(fixedRate = 100)
-    public void tick() {
+    public synchronized void tick() {
         VitalsSnapshot goal = target.get();
         VitalsSnapshot before = repository.current();
 

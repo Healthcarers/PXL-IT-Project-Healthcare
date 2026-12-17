@@ -10,9 +10,17 @@ function stubPanel(testId: string, label: string) {
         type: Boolean,
         default: false,
       },
+      paused: {
+        type: Boolean,
+        default: false,
+      },
     },
     render() {
-      return h('div', { 'data-testid': testId, 'data-preview': String(this.preview) }, label)
+      return h('div', {
+        'data-testid': testId,
+        'data-preview': String(this.preview),
+        'data-paused': String(this.paused),
+      }, label)
     },
   })
 }
@@ -61,6 +69,10 @@ describe('MonitorChartsWrapper.vue', () => {
     expect((wrapper.get('[data-testid="secondary-charts"]').element as HTMLElement).style.display).toBe('none')
     expect(wrapper.get('[data-testid="secondary-charts"]').isVisible()).toBe(false)
     expect(wrapper.get('[data-testid="spo2-panel"]').isVisible()).toBe(false)
+    expect(wrapper.get('[data-testid="ecg-panel"]').attributes('data-paused')).toBe('false')
+    expect(wrapper.get('[data-testid="spo2-panel"]').attributes('data-paused')).toBe('true')
+    expect(wrapper.get('[data-testid="etco2-panel"]').attributes('data-paused')).toBe('true')
+    expect(wrapper.get('[data-testid="ibp-panel"]').attributes('data-paused')).toBe('true')
 
     wrapper.unmount()
   })
