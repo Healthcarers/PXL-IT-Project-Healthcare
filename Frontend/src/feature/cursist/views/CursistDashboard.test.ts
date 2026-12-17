@@ -7,6 +7,10 @@ import { defibrillatorService } from "../../defibrillator/services/defibrillator
 import { provideMonitorRoom } from "../../room/composable/useMonitorRoom.ts";
 import { CHARGE_DURATION_MS, useDefibStore } from "../../defibrillator/stores/defibStore.ts";
 import { useRoomStore } from "../../room/stores/roomStore.ts";
+import {
+  resetChannelActive,
+  useChannelActive,
+} from "../../../websocket/useChannelActive.ts";
 import CursistDashboard from "./CursistDashboard.vue";
 
 vi.mock("../../../websocket/stompClient.ts", () => ({
@@ -32,6 +36,7 @@ describe("CursistDashboard.vue", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     vi.restoreAllMocks();
+    resetChannelActive();
   });
 
   afterEach(() => {
@@ -131,6 +136,30 @@ describe("CursistDashboard.vue", () => {
       energyJoules: 150,
       roomCode: "RM42",
     });
+    wrapper.unmount();
+  });
+
+  it("resets chart visibility when entering a room and when its room code changes", async () => {
+    const ecg = useChannelActive("ecg");
+    const spo2 = useChannelActive("spo2");
+    ecg.active.value = true;
+    spo2.active.value = true;
+
+    const wrapper = mount(CursistDashboard, {
+      props: { roomCode: "RM42" },
+    });
+    await vi.dynamicImportSettled();
+    await flushPromises();
+
+    expect(ecg.active.value).toBe(false);
+    expect(spo2.active.value).toBe(false);
+
+    ecg.active.value = true;
+    spo2.active.value = true;
+    await wrapper.setProps({ roomCode: "RM43" });
+
+    expect(ecg.active.value).toBe(false);
+    expect(spo2.active.value).toBe(false);
     wrapper.unmount();
   });
 
