@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -137,6 +138,50 @@ class AdminControllerTests {
                 .andExpect(jsonPath("$[0].email").value("ada@example.com"))
                 .andExpect(jsonPath("$[0].role").value("LECTOR"))
                 .andExpect(jsonPath("$[0].createdAt").value("2025-01-02"));
+    }
+
+    @Test
+    void getAccounts_ShouldFilterBySearchAndRoleQueryParams() throws Exception {
+        String token = "admin-token";
+        UUID lectorId = UUID.randomUUID();
+        Person lector = mock(Person.class);
+        lenient().when(lector.getId()).thenReturn(lectorId);
+        lenient().when(lector.getFirstname()).thenReturn("Ada");
+        lenient().when(lector.getLastname()).thenReturn("Lovelace");
+        lenient().when(lector.getEmail()).thenReturn("ada@example.com");
+        lenient().when(lector.getRole()).thenReturn(Role.LECTOR);
+        lenient().when(lector.getCreatedAt()).thenReturn(LocalDate.of(2025, 1, 2));
+
+        Person cursist = mock(Person.class);
+        lenient().when(cursist.getId()).thenReturn(UUID.randomUUID());
+        lenient().when(cursist.getFirstname()).thenReturn("Ada");
+        lenient().when(cursist.getLastname()).thenReturn("Student");
+        lenient().when(cursist.getEmail()).thenReturn("student@example.com");
+        lenient().when(cursist.getRole()).thenReturn(Role.CURSIST);
+        lenient().when(cursist.getCreatedAt()).thenReturn(LocalDate.of(2025, 1, 3));
+
+        when(personRepo.findAll()).thenReturn(List.of(lector, cursist));
+        when(jwtDecoder.decode(token)).thenReturn(withTokenValue(token)
+                .header("alg", "HS256")
+                .subject("admin-id")
+                .claim("role", "ADMIN")
+                .issuedAt(Instant.now())
+                .expiresAt(Instant.now().plusSeconds(900))
+                .build());
+
+        mockMvc.perform(get("/api/admin/accounts")
+                        .param("search", "lovelace")
+                        .param("role", "LECTOR")
+                        .cookie(new Cookie("access_token", token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(lectorId.toString()));
+
+        mockMvc.perform(get("/api/admin/accounts")
+                        .param("search", "onbekend")
+                        .cookie(new Cookie("access_token", token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
     }
 
     @Test
