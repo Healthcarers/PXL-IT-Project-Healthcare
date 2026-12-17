@@ -1,6 +1,9 @@
 package be.pxl.healthcareapi.vitals.services;
 
 import be.pxl.healthcareapi.vitals.domein.VitalsSnapshot;
+import be.pxl.healthcareapi.vitals.domein.rhythm.BeatTimeline;
+import be.pxl.healthcareapi.vitals.domein.rhythm.RhythmType;
+import be.pxl.healthcareapi.vitals.domein.waveforms.BeatDrivenSource;
 import be.pxl.healthcareapi.vitals.domein.waveforms.WaveformSource;
 
 final class WaveformStream {
@@ -22,16 +25,22 @@ final class WaveformStream {
 
     void startAt(long index) { nextIndex = index; }
 
-    double nextSample(VitalsSnapshot vitals) {
-        double dtMs = 1000.0 / source.sampleRate();
-        VitalsSnapshot effective = smoothRates(vitals, dtMs);
-        double period = source.periodMs(effective);
-        if (period <= 0) period = 1000.0;
-
-        double value = Math.round(source.valueAt(phase * period, effective) * 1000) / 1000.0;
-        phase = (phase + dtMs / period) % 1.0;
+    double nextSample(VitalsSnapshot vitals, RhythmType rhythm, BeatTimeline beats) {
+        double raw;
+        if (source instanceof BeatDrivenSource driven) {
+            double tMs = nextIndex * 1000.0 / source.sampleRate();
+            beats.extendTo(tMs, vitals.heartRate(), rhythm);
+            raw = driven.valueAt(tMs, vitals, rhythm, beats);
+        } else {
+            double dtMs = 1000.0 / source.sampleRate();
+            VitalsSnapshot effective = smoothRates(vitals, dtMs);
+            double period = source.periodMs(effective);
+            if (period <= 0) period = 1000.0;
+            raw = source.valueAt(phase * period, effective);
+            phase = (phase + dtMs / period) % 1.0;
+        }
         nextIndex++;
-        return value;
+        return Math.round(raw * 1000) / 1000.0;
     }
 
     private VitalsSnapshot smoothRates(VitalsSnapshot vitals, double dtMs) {

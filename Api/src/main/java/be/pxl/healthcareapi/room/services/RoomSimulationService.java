@@ -4,6 +4,9 @@ import be.pxl.healthcareapi.room.domein.Room;
 import be.pxl.healthcareapi.room.domein.RoomStatus;
 import be.pxl.healthcareapi.scenario.domein.ScenarioStatus;
 import be.pxl.healthcareapi.vitals.domein.VitalsSnapshot;
+import be.pxl.healthcareapi.vitals.domein.rhythm.HeartRateRange;
+import be.pxl.healthcareapi.vitals.domein.rhythm.RhythmType;
+import be.pxl.healthcareapi.vitals.dto.RhythmInfo;
 import be.pxl.healthcareapi.room.dto.RoomScenarioResponse;
 import be.pxl.healthcareapi.vitals.dto.VitalsUpdateRequest;
 import be.pxl.healthcareapi.vitals.dto.VitalsResponse;
@@ -36,7 +39,9 @@ import java.util.stream.Collectors;
 public class RoomSimulationService implements RoomSimulationOperations {
     public enum Status { READY, RUNNING, PAUSED }
     public enum Action { START, PAUSE, RESTART }
-    public record State(RoomScenarioResponse scenario, Status status, long elapsedMillis, VitalsResponse vitals) {}
+    public record State(RoomScenarioResponse scenario, Status status, long elapsedMillis,
+                        VitalsResponse vitals, RhythmInfo rhythm) {}
+    public record StreamState(VitalsSnapshot vitals, RhythmType rhythm) {}
     public record ShockFlatlineResult(String roomCode, long shockSequence, VitalsSnapshot flatline, double preShockHeartRate) {}
 
     private static final Logger log = LoggerFactory.getLogger(RoomSimulationService.class);
@@ -81,6 +86,17 @@ public class RoomSimulationService implements RoomSimulationOperations {
 
     @Transactional(readOnly = true)
     @Override
+    public RhythmInfo getRhythm(String code, UUID userId) {
+        Room room = startedRoom(code);
+        requireMember(room, userId);
+        RoomSimulationSession session = session(room);
+        synchronized (session) {
+            return session.status == Status.READY ? null : RhythmInfo.from(session.rhythm);
+        }
+    }
+
+    @Transactional(readOnly = true)
+    @Override
     public State load(String code, UUID userId, UUID scenarioId) {
         Room room = hostRoom(code, userId);
         if (scenarioId == null) throw new IllegalArgumentException("scenarioId is verplicht");
@@ -94,6 +110,8 @@ public class RoomSimulationService implements RoomSimulationOperations {
             session.pendingScenario = RoomScenarioResponse.from(scenario);
             session.pendingInitial = scenario.getInitialVitals();
             session.pendingVitals = session.pendingInitial;
+            session.pendingInitialRhythm = RhythmType.SINUS;
+            session.pendingRhythm = RhythmType.SINUS;
             return session.lecturerState(clock);
         }
     }
@@ -113,12 +131,43 @@ public class RoomSimulationService implements RoomSimulationOperations {
 
     @Transactional(readOnly = true)
     @Override
+    public State updateRhythm(String code, UUID userId, RhythmType type) {
+        if (type == null) throw new IllegalArgumentException("Rhythm type is verplicht");
+        Room room = hostRoom(code, userId);
+        RoomSimulationSession session = session(room);
+        synchronized (session) {
+            double defaultBpm = type.heartRate().defaultBpm();
+            if (session.pendingScenario != null) {
+                session.pendingRhythm = type;
+                session.pendingInitialRhythm = type;
+                session.pendingVitals = session.pendingVitals.withHeartRate(defaultBpm);
+                session.pendingInitial = session.pendingVitals;
+                return session.lecturerState(clock);
+            }
+            session.rhythm = type;
+            session.vitals = session.vitals.withHeartRate(defaultBpm);
+            session.targetVitals = session.targetVitals.withHeartRate(defaultBpm);
+            session.shockSequence++;
+            session.pendingShockRecoveryHeartRate = null;
+            if (session.status == Status.READY) {
+                session.initialRhythm = type;
+                session.initial = session.vitals;
+            }
+            publish(room.getCode(), session);
+            return session.lecturerState(clock);
+        }
+    }
+
+    @Transactional(readOnly = true)
+    @Override
     public State updateVitals(String code, UUID userId, VitalsUpdateRequest update) {
         Room room = hostRoom(code, userId);
-        validateVitalsUpdate(update);
+        validateNonHeartRateVitals(update);
         RoomSimulationSession session = session(room);
         synchronized (session) {
             boolean editingPending = session.pendingScenario != null;
+            RhythmType activeRhythm = editingPending ? session.pendingRhythm : session.rhythm;
+            validateHeartRate(update.heartRate(), activeRhythm.heartRate());
             VitalsSnapshot updated = getUpdated(update, editingPending, session);
             if (editingPending) {
                 session.pendingVitals = updated;
@@ -157,7 +206,7 @@ public class RoomSimulationService implements RoomSimulationOperations {
         return update == null ? current : update;
     }
 
-    private static void validateVitalsUpdate(VitalsUpdateRequest update) {
+    private static void validateNonHeartRateVitals(VitalsUpdateRequest update) {
         if (update == null) throw new IllegalArgumentException("Vitale waarden zijn verplicht");
         if (update.heartRate() == null && update.spo2() == null && update.respRate() == null
                 && update.etco2() == null && update.ampScale() == null && update.sysIbp() == null
@@ -165,7 +214,6 @@ public class RoomSimulationService implements RoomSimulationOperations {
             throw new IllegalArgumentException("Minstens één vitale waarde is verplicht");
         }
 
-        validateRange("heartRate", update.heartRate(), 0, 220);
         validateRange("spo2", update.spo2(), 0, 100);
         validateRange("respRate", update.respRate(), 0, 60);
         validateRange("etco2", update.etco2(), 0, 100);
@@ -173,6 +221,11 @@ public class RoomSimulationService implements RoomSimulationOperations {
         validateRange("sysIbp", update.sysIbp(), 0, 300);
         validateRange("diasIbp", update.diasIbp(), 0, 300);
         validateRange("temperature", update.temperature(), 20, 45);
+    }
+
+    static void validateHeartRate(Double value, HeartRateRange range) {
+        if (value == null || value == 0.0) return;
+        validateRange("heartRate", value, range.min(), range.max());
     }
 
     private static void validateRange(String name, Double value, double min, double max) {
@@ -190,13 +243,22 @@ public class RoomSimulationService implements RoomSimulationOperations {
     }
 
     @Override
-    public Map<String, VitalsSnapshot> streamingSnapshots() {
-        Map<String, VitalsSnapshot> visible = new HashMap<>();
+    public Map<String, StreamState> streamingStates() {
+        Map<String, StreamState> visible = new HashMap<>();
         sessions.forEach((code, session) -> {
             synchronized (session) {
-                if (session.status != Status.READY) visible.put(code, session.vitals);
+                if (session.status != Status.READY) {
+                    visible.put(code, new StreamState(session.vitals, session.rhythm));
+                }
             }
         });
+        return visible;
+    }
+
+    @Override
+    public Map<String, VitalsSnapshot> streamingSnapshots() {
+        Map<String, VitalsSnapshot> visible = new HashMap<>();
+        streamingStates().forEach((code, state) -> visible.put(code, state.vitals()));
         return visible;
     }
 
@@ -305,6 +367,7 @@ public class RoomSimulationService implements RoomSimulationOperations {
     private static void resetVitals(RoomSimulationSession session) {
         session.vitals = session.initial;
         session.targetVitals = session.initial;
+        session.rhythm = session.initialRhythm;
         session.elapsed = 0;
         session.shockSequence++;
         session.pendingShockRecoveryHeartRate = null;
@@ -348,6 +411,7 @@ public class RoomSimulationService implements RoomSimulationOperations {
             session.pendingShockRecoveryHeartRate = null;
             session.vitals = session.vitals.withHeartRate(recoveredHeartRate);
             session.targetVitals = session.targetVitals.withHeartRate(recoveredHeartRate);
+            session.rhythm = RhythmType.SINUS;
             publish(normalizedCode, session);
         }
     }
@@ -367,13 +431,29 @@ public class RoomSimulationService implements RoomSimulationOperations {
         }
     }
 
-    private void publish(String code, RoomSimulationSession session) {
-        publishVitals(code, session);
+    private void publishRhythm(String code, RoomSimulationSession session) {
+        try {
+            Object update = session.status == Status.READY
+                    ? Map.of("available", false)
+                    : RhythmInfo.from(session.rhythm);
+            messaging.convertAndSend("/topic/rooms/" + code + "/rhythm", update);
+        } catch (MessagingException exception) {
+            log.warn("Kon het hartritme voor room {} niet versturen.", code, exception);
+        }
+    }
+
+    private void publishSimulationChanged(String code) {
         try {
             messaging.convertAndSend("/topic/rooms/" + code + "/simulation-changed", Boolean.TRUE);
         } catch (MessagingException exception) {
             log.warn("Kon de simulatie-update voor room {} niet versturen.", code, exception);
         }
+    }
+
+    private void publish(String code, RoomSimulationSession session) {
+        publishVitals(code, session);
+        publishRhythm(code, session);
+        publishSimulationChanged(code);
     }
 
 }

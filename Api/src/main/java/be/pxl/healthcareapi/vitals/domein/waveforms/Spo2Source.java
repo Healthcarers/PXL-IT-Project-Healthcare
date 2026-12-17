@@ -1,17 +1,25 @@
 package be.pxl.healthcareapi.vitals.domein.waveforms;
 
 import be.pxl.healthcareapi.vitals.domein.VitalsSnapshot;
+import be.pxl.healthcareapi.vitals.domein.rhythm.Beat;
+import be.pxl.healthcareapi.vitals.domein.rhythm.BeatTimeline;
+import be.pxl.healthcareapi.vitals.domein.rhythm.RhythmType;
 import org.springframework.stereotype.Component;
 
 @Component
-public class Spo2Source implements WaveformSource {
+public class Spo2Source implements BeatDrivenSource {
 
-    // Systolic peak, as a fraction of the cycle
+    private static final double PULSE_TRANSIT_MS = 80.0;
+    private static final double MIN_PHASE = -0.35;
+    private static final double MAX_PHASE = 1.15;
+    private static final double MAX_PULSE_RR_MS = 2250.0;
+
+    // Systolic peak, as a fraction of the beat's RR interval
     private static final double SYS_CENTER = 0.18;
     private static final double SYS_RISE = 0.07;   // steep upstroke
     private static final double SYS_FALL = 0.09;   // quick decline to the notch
 
-    // Diastolic (reflected) wave, as a fraction of the cycle
+    // Diastolic (reflected) wave, as a fraction of the beat's RR interval
     private static final double DIC_CENTER = 0.42;
     private static final double DIC_AMP = 0.5;
     private static final double DIC_SIGMA = 0.07;
@@ -37,16 +45,28 @@ public class Spo2Source implements WaveformSource {
     }
 
     @Override
-    public double valueAt(double cycleMs, VitalsSnapshot v) {
+    public double valueAt(double tMs, VitalsSnapshot v, RhythmType rhythm, BeatTimeline beats) {
         if (v.heartRate() <= 0) return BASELINE;
-        double p = cycleMs / periodMs(v);
 
-        double sysOffset = wrap(p - SYS_CENTER);
-        double systolic = gaussian(sysOffset, sysOffset < 0 ? SYS_RISE : SYS_FALL);
-        double diastolic = DIC_AMP * gaussian(wrap(p - DIC_CENTER), DIC_SIGMA);
+        double wave = 0;
+        for (Beat b : beats.beats()) {
+            double delay = EcgSource.rOffsetMs(b.rrMs()) + PULSE_TRANSIT_MS;
+            double pulseRr = Math.min(b.rrMs(), MAX_PULSE_RR_MS);
+            double p = (tMs - (b.onsetMs() + delay)) / pulseRr;
+            if (p > MIN_PHASE && p < MAX_PHASE) {
+                wave += beatWave(p);
+            }
+        }
 
-        double pulse = GAIN * perfusion(v.spo2()) * v.ampScale() * (systolic + diastolic);
+        double pulse = GAIN * perfusion(v.spo2()) * v.ampScale() * wave;
         return Math.clamp(BASELINE + pulse, yMin(), yMax());
+    }
+
+    private static double beatWave(double p) {
+        double sysOffset = p - SYS_CENTER;
+        double systolic = gaussian(sysOffset, sysOffset < 0 ? SYS_RISE : SYS_FALL);
+        double diastolic = DIC_AMP * gaussian(p - DIC_CENTER, DIC_SIGMA);
+        return systolic + diastolic;
     }
 
     /** 1.0 at or above FULL_PERFUSION_SPO2, falling linearly to MIN_PERFUSION at MIN_SPO2. */
@@ -57,9 +77,5 @@ public class Spo2Source implements WaveformSource {
 
     private static double gaussian(double d, double sigma) {
         return Math.exp(-(d * d) / (2 * sigma * sigma));
-    }
-
-    private static double wrap(double d) {
-        return d - Math.rint(d);
     }
 }

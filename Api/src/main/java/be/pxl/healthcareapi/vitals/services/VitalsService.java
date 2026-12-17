@@ -22,9 +22,7 @@ public class VitalsService {
     }
 
     public VitalsSnapshot update(VitalsUpdateRequest req) {
-        VitalsSnapshot newTarget = applyValues(req, ramp.target());
-        ramp.setTarget(newTarget);
-        return newTarget;
+        return ramp.updateTarget(base -> applyValues(req, base));
     }
 
     public static VitalsSnapshot initialSnapshot(VitalsUpdateRequest req) {

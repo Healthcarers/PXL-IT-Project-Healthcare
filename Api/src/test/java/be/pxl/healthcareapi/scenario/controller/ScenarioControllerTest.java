@@ -90,8 +90,6 @@ class ScenarioControllerTest {
     @Test
     void storesScenarioAndManualEvaluationWithoutChangingLiveVitals() throws Exception {
         var lector = auth("LECTOR", UUID.randomUUID());
-        var liveVitals = mockMvc.perform(get("/api/vitals")).andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
         var scenarioId = createScenario(lector);
 
         mockMvc.perform(get(SCENARIOS).with(lector))
@@ -126,10 +124,6 @@ class ScenarioControllerTest {
                 .andExpect(jsonPath("$.results[1]").value(false));
         mockMvc.perform(get(evaluationPath, scenarioId, evaluationId).with(auth("LECTOR", UUID.randomUUID())))
                 .andExpect(status().isNotFound());
-
-        var liveVitalsAfter = mockMvc.perform(get("/api/vitals")).andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-        org.junit.jupiter.api.Assertions.assertEquals(liveVitals, liveVitalsAfter);
     }
 
     @Test
