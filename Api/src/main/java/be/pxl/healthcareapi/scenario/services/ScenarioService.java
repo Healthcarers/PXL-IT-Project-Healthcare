@@ -47,6 +47,7 @@ public class ScenarioService {
 
     @Transactional
     public ScenarioDto.Details create(ScenarioDto.Create request) {
+        validateBloodPressure(request);
         Scenario scenario = new Scenario(
                 request.name().strip(), request.description().strip(),
                 VitalsService.initialSnapshot(request.initialVitals()),
@@ -56,6 +57,7 @@ public class ScenarioService {
 
     @Transactional
     public ScenarioDto.Details updateDraft(UUID id, ScenarioDto.Create request) {
+        validateBloodPressure(request);
         Scenario scenario = findScenarioForUpdate(id);
         scenario.updateDraft(request.name().strip(), request.description().strip(),
                 VitalsService.initialSnapshot(request.initialVitals()), cleanFeedbackItems(request), request.status());
@@ -178,6 +180,14 @@ public class ScenarioService {
         return new ScenarioDto.Details(scenario.getId(), scenario.getName(), scenario.getDescription(),
                 VitalsResponse.from(scenario.getInitialVitals()), List.copyOf(scenario.getFeedbackItems()),
                 scenario.getStatus());
+    }
+
+    private static void validateBloodPressure(ScenarioDto.Create request) {
+        Double sys = request.initialVitals().sysIbp();
+        Double dias = request.initialVitals().diasIbp();
+        if (sys != null && dias != null && dias > 0 && dias >= sys) {
+            throw new BadRequestException("De diastolische bloeddruk moet lager zijn dan de systolische bloeddruk.");
+        }
     }
 
     private static List<String> cleanFeedbackItems(ScenarioDto.Create request) {
