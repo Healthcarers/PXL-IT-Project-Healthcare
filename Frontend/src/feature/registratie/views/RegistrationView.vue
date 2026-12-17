@@ -11,6 +11,7 @@ const fieldLabels: Record<string, string> = {
   password: "Wachtwoord",
   passwordRepeated: "Herhaal wachtwoord",
 };
+const emailPattern = /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/;
 
 async function register() {
   if (!checkPersonFields()) {
@@ -36,6 +37,11 @@ function checkPersonFields(): boolean {
       store.loading = false;
       return false;
     }
+  }
+  if (!emailPattern.test(person.email)) {
+    store.error = "Voer een geldig e-mailadres in";
+    store.loading = false;
+    return false;
   }
   return true;
 }

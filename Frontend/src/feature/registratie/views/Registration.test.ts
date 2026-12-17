@@ -59,6 +59,25 @@ describe("RegistrationView.vue", () => {
     expect(registerPerson).not.toHaveBeenCalled();
   });
 
+  it.each(["naam@pxl", "naam@pxl.b", "naampxl.be"])(
+    "toont een foutmelding bij ongeldig e-mailadres %s",
+    async (email) => {
+      const store = useAuthStore();
+      const wrapper = mount(RegistrationView);
+      const registerPerson = vi.spyOn(store, "registerPerson");
+
+      await wrapper.get("#firstname").setValue("Ada");
+      await wrapper.get("#lastname").setValue("Lovelace");
+      await wrapper.get("#email").setValue(email);
+      await wrapper.get("#password").setValue("password123");
+      await wrapper.get("#passwordRepeated").setValue("password123");
+      await wrapper.get("form").trigger("submit");
+
+      expect(store.error).toBe("Voer een geldig e-mailadres in");
+      expect(registerPerson).not.toHaveBeenCalled();
+    },
+  );
+
   it("roept de registratieactie aan bij verzenden", async () => {
     const store = useAuthStore();
     const registerPerson = vi
