@@ -8,6 +8,7 @@ const router = useRouter();
 const { loading, error, createRoom } = useRoom();
 
 const name = ref("");
+const nameError = ref<string | null>(null);
 const checkingRoom = ref(true);
 const activeRoomError = ref(false);
 const lookup = new AbortController();
@@ -38,9 +39,15 @@ onMounted(checkActiveRoom);
 onUnmounted(() => lookup.abort());
 
 async function handleCreateRoom() {
-  if (checkingRoom.value || activeRoomError.value || !name.value.trim()) {
+  if (checkingRoom.value || activeRoomError.value) {
     return;
   }
+
+  if (!name.value.trim()) {
+    nameError.value = "Geef de room een naam.";
+    return;
+  }
+  nameError.value = null;
 
   try {
     const room = await createRoom({
@@ -109,8 +116,19 @@ async function handleCreateRoom() {
             maxlength="100"
             autocomplete="off"
             placeholder="Bv. Reanimatie groep 2B"
+            :aria-invalid="nameError ? 'true' : undefined"
+            :aria-describedby="nameError ? 'name-error' : undefined"
+            @input="nameError = null"
             class="h-[52px] w-full rounded-[9px] border border-[#b8b8b8] bg-white px-4 text-[15px] text-[#171717] placeholder:text-[#777777] outline-none transition focus:border-[#ae9a64] focus:ring-2 focus:ring-[#ae9a64]/20"
           />
+          <p
+            v-if="nameError"
+            id="name-error"
+            role="alert"
+            class="!mb-0 !mt-2 text-sm text-red-800"
+          >
+            {{ nameError }}
+          </p>
         </div>
 
         <p
