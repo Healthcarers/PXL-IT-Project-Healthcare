@@ -1,6 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { createPinia } from 'pinia'
-import { describe, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App.vue'
 import router from './router'
 
@@ -22,6 +22,10 @@ vi.mock('./feature/scenario/services/scenarioService', () => ({ scenarioService:
 vi.mock('./feature/room/views/HostDashboardView.vue', () => ({
   default: { props: ['code'], template: '<h1>Hostdashboard {{ code }}</h1>' },
 }))
+
+beforeEach(() => {
+  setActivePinia(createPinia())
+})
 
 describe('Scenario navigation', () => {
   it('opent de uitlogbevestiging via Lector in de bovenste navbar', async () => {
@@ -156,14 +160,17 @@ describe('Scenario navigation', () => {
     expect(wrapper.get('header').text()).toContain('Cursist')
     expect(wrapper.get('header').text()).not.toContain('Lector')
     const infoButton = wrapper.get('button[aria-label="Informatie"]')
-    expect(wrapper.text()).not.toContain('Het werkt my G')
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
     await infoButton.trigger('click')
-    expect(wrapper.text()).toContain('Het werkt my G')
     const infoDialog = wrapper.get('[role="dialog"]')
     expect(infoDialog.classes()).toContain('fixed')
     expect(infoDialog.classes()).toContain('items-center')
+    expect(infoDialog.findAll('h3').map(heading => heading.text())).toEqual([
+      'Beschrijving',
+      'Voorgeschiedenis',
+    ])
     await infoDialog.get('button').trigger('click')
-    expect(wrapper.text()).not.toContain('Het werkt my G')
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
     await nav.get('a').trigger('click')
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('home'))
     expect(nav.get('a').attributes('aria-current')).toBe('page')
