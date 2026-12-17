@@ -342,7 +342,7 @@ onUnmounted(cancelPending);
     class="min-h-[calc(100vh-3.5rem)] bg-[#f7f5f0] px-4 py-4 text-black lg:px-8 lg:py-10"
   >
     <section
-      class="mx-auto max-w-7xl rounded-xl border border-[#e2ded6] bg-white sm:p-8 lg:p-10"
+      class="mx-auto max-w-7xl rounded-xl border border-[#e2ded6] p-5 bg-white sm:p-8 lg:p-10"
     >
       <template v-if="room">
         <div class="mb-3 h-0.5 w-14 bg-[#ae9a64]"></div>
@@ -582,7 +582,7 @@ onUnmounted(cancelPending);
                   for="room-description"
                   class="mb-2 block text-sm font-semibold"
                 >
-                  Description
+                  Beschrijving
                 </label>
                 <textarea
                   id="room-description"
