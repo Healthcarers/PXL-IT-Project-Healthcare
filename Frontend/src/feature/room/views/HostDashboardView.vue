@@ -339,13 +339,13 @@ onUnmounted(cancelPending);
 
 <template>
   <main
-    class="min-h-[calc(100vh-3.5rem)] bg-[#f7f5f0] px-4 py-2 text-black lg:px-8 lg:py-6"
+    class="min-h-[calc(100vh-3.5rem)] bg-[#f7f5f0] px-4 py-4 text-black lg:px-8 lg:py-10"
   >
     <section
-      class="mx-auto max-w-7xl rounded-xl border border-[#e2ded6] bg-white p-4 pb-3 sm:p-6 sm:pb-5 lg:p-8 lg:pb-6"
+      class="mx-auto max-w-7xl rounded-xl border border-[#e2ded6] bg-white sm:p-8 lg:p-10"
     >
       <template v-if="room">
-        <div class="mb-1 h-0.5 w-14 bg-[#ae9a64]"></div>
+        <div class="mb-3 h-0.5 w-14 bg-[#ae9a64]"></div>
         <div class="flex flex-wrap items-start justify-between">
           <div>
             <p
@@ -464,26 +464,26 @@ onUnmounted(cancelPending);
               </select>
               <ul
                 v-if="values"
-                class="mt-3 flex flex-wrap gap-2 text-sm font-semibold"
+                class="mt-3 flex flex-wrap gap-1 text-sm font-semibold"
                 aria-label="Basiswaarden"
               >
                 <li
-                  class="rounded-full bg-green-100 px-2 py-0.5 text-green-800"
+                  class="rounded-full bg-green-100 px-1 py-0.5 text-green-800"
                 >
                   HF {{ values.heartRate }}
                 </li>
-                <li class="rounded-full bg-red-100 px-2 py-0.5 text-red-800">
+                <li class="rounded-full bg-red-100 px-1 py-0.5 text-red-800">
                   BD {{ values.sysIbp }}/{{ values.diasIbp }}
                 </li>
-                <li class="rounded-full bg-sky-100 px-2 py-0.5 text-sky-800">
+                <li class="rounded-full bg-sky-100 px-1 py-0.5 text-sky-800">
                   SpO₂ {{ values.spo2 }} %
                 </li>
                 <li
-                  class="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800"
+                  class="rounded-full bg-amber-100 px-1 py-0.5 text-amber-800"
                 >
                   etCO₂ {{ values.etco2 }}
                 </li>
-                <li class="rounded-full bg-sky-100 px-2 py-0.5 text-sky-800">
+                <li class="rounded-full bg-sky-100 px-1 py-0.5 text-sky-800">
                   Temp {{ values.temperature }} °C
                 </li>
               </ul>
