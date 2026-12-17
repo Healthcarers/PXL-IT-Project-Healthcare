@@ -184,12 +184,7 @@ async function chooseScenario(event: Event) {
 }
 
 async function saveRoomInformation() {
-  if (
-    busy.value ||
-    !isHost.value ||
-    room.value?.status === "CLOSED"
-  )
-    return;
+  if (busy.value || !isHost.value || room.value?.status === "CLOSED") return;
 
   const request = version;
   savingRoomInformation.value = true;
@@ -426,6 +421,7 @@ onUnmounted(cancelPending);
                 </p>
               </div>
             </div>
+
             <section
               v-if="isHost"
               class="rounded-xl border border-[#ae9a64] bg-[#faf9f6] p-4 lg:p-5"
@@ -506,23 +502,25 @@ onUnmounted(cancelPending);
                 {{ scenarioError }}
               </p>
             </section>
-          </div>
 
-          <section aria-labelledby="participants-heading">
-            <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 id="participants-heading" class="text-xl font-extrabold">
-                Deelnemers
-              </h2>
-              <div class="flex items-center gap-2 text-sm text-gray-600">
-                <span>{{ participants.length }} in de room</span>
-                <button
-                  type="button"
-                  class="underline"
-                  :disabled="busy"
-                  @click="refreshDashboard"
-                >
-                  Vernieuwen
-                </button>
+            <section aria-labelledby="participants-heading">
+              <div
+                class="mb-3 flex flex-wrap items-center justify-between gap-2"
+              >
+                <h2 id="participants-heading" class="text-xl font-extrabold">
+                  Deelnemers
+                </h2>
+                <div class="flex items-center gap-2 text-sm text-gray-600">
+                  <span>{{ participants.length }} in de room</span>
+                  <button
+                    type="button"
+                    class="underline"
+                    :disabled="busy"
+                    @click="refreshDashboard"
+                  >
+                    Vernieuwen
+                  </button>
+                </div>
               </div>
               <p
                 v-if="participantsError"
@@ -531,50 +529,58 @@ onUnmounted(cancelPending);
               >
                 {{ participantsError }}
               </p>
-            </div>
-            <ul class="space-y-2">
-              <li
-                v-if="host"
-                class="flex items-center justify-between gap-2 rounded-xl border border-[#e2ded6] bg-[#f4f2ed] px-4 py-3"
-              >
-                <div>
-                  <p class="font-semibold">
-                    {{ host.firstname }} {{ host.lastname }}
-                  </p>
-                  <p class="text-sm text-gray-600">Lector</p>
-                </div>
-                <span
-                  class="rounded-full bg-[#ebe2cb] px-2 py-1 text-xs font-bold text-[#80602a]"
-                  >Host</span
+              <ul class="space-y-2">
+                <li
+                  v-if="host"
+                  class="flex items-center justify-between gap-2 rounded-xl border border-[#e2ded6] bg-[#f4f2ed] px-4 py-3"
                 >
-              </li>
-              <li
-                v-for="participant in learners"
-                :key="participant.id"
-                class="rounded-xl border border-[#e2ded6] px-4 py-3"
+                  <div>
+                    <p class="font-semibold">
+                      {{ host.firstname }} {{ host.lastname }}
+                    </p>
+                    <p class="text-sm text-gray-600">Lector</p>
+                  </div>
+                  <span
+                    class="rounded-full bg-[#ebe2cb] px-2 py-1 text-xs font-bold text-[#80602a]"
+                    >Host</span
+                  >
+                </li>
+                <li
+                  v-for="participant in learners"
+                  :key="participant.id"
+                  class="rounded-xl border border-[#e2ded6] px-4 py-3"
+                >
+                  <p class="font-semibold">
+                    {{ participant.firstname }} {{ participant.lastname }}
+                  </p>
+                  <p class="text-sm text-gray-600">Cursist</p>
+                </li>
+              </ul>
+              <div
+                v-if="!learners.length"
+                class="mt-3 rounded-xl border border-dashed border-[#d6d5d2] p-5 text-center"
               >
-                <p class="font-semibold">
-                  {{ participant.firstname }} {{ participant.lastname }}
+                <p class="font-semibold">Nog geen cursisten</p>
+                <p class="text-sm text-gray-600">
+                  Cursisten kunnen joinen met code {{ room.code }}.
                 </p>
-                <p class="text-sm text-gray-600">Cursist</p>
-              </li>
-            </ul>
-            <div
-              v-if="!learners.length"
-              class="mt-3 rounded-xl border border-dashed border-[#d6d5d2] p-5 text-center"
-            >
-              <p class="font-semibold">Nog geen cursisten</p>
-              <p class="text-sm text-gray-600">
-                Cursisten kunnen joinen met code {{ room.code }}.
-              </p>
-            </div>
+              </div>
+            </section>
+          </div>
+
+          <div class="min-w-0">
             <form
-              class="mt-5 space-y-4 rounded-xl border border-[#e2ded6] bg-[#faf9f6] p-4 lg:p-5"
+              class="space-y-4 rounded-xl border border-[#e2ded6] bg-[#faf9f6] p-4 lg:p-5"
               @submit.prevent="saveRoomInformation"
             >
-              <h3 class="text-sm font-bold uppercase tracking-wider text-gray-700">
-                Cursisteninformatie
-              </h3>
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <h3
+                  class="text-sm font-bold uppercase tracking-wider text-gray-700"
+                >
+                  Patiënt informatie
+                </h3>
+              </div>
+
               <div>
                 <label
                   for="room-description"
@@ -609,6 +615,13 @@ onUnmounted(cancelPending);
                   class="min-h-24 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm disabled:bg-gray-100"
                 />
               </div>
+              <button
+                type="submit"
+                :disabled="!isHost || room.status === 'CLOSED' || busy"
+                class="w-fit rounded-lg bg-black px-4 py-2 text-sm font-semibold text-white hover:bg-gray-800 disabled:opacity-50"
+              >
+                {{ savingRoomInformation ? "Opslaan…" : "Gegevens opslaan" }}
+              </button>
               <p
                 v-if="roomInformationMessage"
                 role="status"
@@ -623,15 +636,8 @@ onUnmounted(cancelPending);
               >
                 {{ roomInformationError }}
               </p>
-              <button
-                type="submit"
-                :disabled="!isHost || room.status === 'CLOSED' || busy"
-                class="rounded-lg bg-black px-4 py-2 text-sm font-semibold text-white hover:bg-gray-800 disabled:opacity-50"
-              >
-                {{ savingRoomInformation ? "Opslaan…" : "Gegevens opslaan" }}
-              </button>
             </form>
-          </section>
+          </div>
         </div>
 
         <div class="mt-6 border-t border-gray-200 pt-5">
