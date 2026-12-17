@@ -10,10 +10,12 @@ const props = withDefaults(
     color: string;
     label: string;
     size?: "sm" | "lg";
+    disabled?: boolean;
   }>(),
   {
     step: 1,
     size: "sm",
+    disabled: false,
   },
 );
 
@@ -109,6 +111,7 @@ function updateFromPointer(clientX: number, clientY: number) {
 }
 
 function handlePointerDown(event: PointerEvent) {
+  if (props.disabled) return;
   dragging.value = true;
   const target = event.currentTarget as Element | null;
   if (target && "setPointerCapture" in target) {
@@ -122,11 +125,12 @@ function handlePointerDown(event: PointerEvent) {
 }
 
 function handlePointerMove(event: PointerEvent) {
-  if (!dragging.value) return;
+  if (props.disabled || !dragging.value) return;
   updateFromPointer(event.clientX, event.clientY);
 }
 
 function handlePointerUp() {
+  if (!dragging.value) return;
   dragging.value = false;
   emit("release", props.modelValue);
 }
@@ -136,13 +140,17 @@ function handlePointerUp() {
   <svg
     ref="svgRef"
     viewBox="0 0 140 140"
-    :class="sizeClass"
-    class="shrink-0 select-none touch-none cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-white/40 rounded-full"
+    :class="[
+      sizeClass,
+      disabled ? 'cursor-not-allowed opacity-45' : 'cursor-pointer',
+    ]"
+    class="shrink-0 select-none touch-none outline-none focus-visible:ring-2 focus-visible:ring-white/40 rounded-full"
     role="slider"
     :aria-label="label"
     :aria-valuemin="min"
     :aria-valuemax="max"
     :aria-valuenow="modelValue"
+    :aria-disabled="disabled || undefined"
     @pointerdown="handlePointerDown"
     @pointermove="handlePointerMove"
     @pointerup="handlePointerUp"

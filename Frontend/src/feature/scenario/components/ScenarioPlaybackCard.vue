@@ -5,6 +5,7 @@ import { connected, subscribeTopic } from "../../../websocket/stompClient.ts";
 import { scenarioService, type Scenario } from "../services/scenarioService.ts";
 import {
   roomSimulationService,
+  type RhythmInfo,
   type RoomSimulation,
   type SimulationAction,
 } from "../../room/services/roomSimulationService.ts";
@@ -15,6 +16,7 @@ const props = defineProps<{ code: string; disabled?: boolean }>();
 const emit = defineEmits<{
   "update:vitals": [value: RoomSimulation["vitals"]];
   "update:scenario-id": [value: string | null];
+  "update:rhythm": [value: RhythmInfo];
 }>();
 const state = ref<RoomSimulation>();
 const busy = ref(false);
@@ -61,6 +63,7 @@ function apply(result: RoomSimulation) {
   state.value = result;
   emit("update:vitals", result.vitals);
   emit("update:scenario-id", result.scenario?.id ?? null);
+  if (result.rhythm) emit("update:rhythm", result.rhythm);
   receivedAt = Date.now();
   now.value = receivedAt;
   error.value = "";

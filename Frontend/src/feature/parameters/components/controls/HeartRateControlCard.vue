@@ -11,6 +11,9 @@ const props = withDefaults(
     modelValue: number;
     roomCode: string;
     horizontal?: boolean;
+    outOfRange?: boolean;
+    min?: number;
+    max?: number;
   }>(),
   {
     horizontal: false,
@@ -26,17 +29,26 @@ const emit = defineEmits<{
 const bounds = PARAMETER_BOUNDS.heartRate;
 const COLOR = "#22c55e";
 
+const effectiveMin = computed(() => props.min ?? bounds.min);
+const effectiveMax = computed(() => props.max ?? bounds.max);
+const isLocked = computed(() => effectiveMin.value === effectiveMax.value);
+
 const isOutOfRange = computed(
-  () => props.modelValue < bounds.min || props.modelValue > bounds.max,
+  () =>
+    props.outOfRange ||
+    props.modelValue < effectiveMin.value ||
+    props.modelValue > effectiveMax.value,
 );
 
 async function handleChange(heartRate: number) {
+  if (isLocked.value) return;
   await store.changeParameters("heartRate", heartRate, props.roomCode);
 }
 
 function stepBy(delta: number) {
+  if (isLocked.value) return;
   const next = props.modelValue + delta;
-  if (next < bounds.min || next > bounds.max) {
+  if (next < effectiveMin.value || next > effectiveMax.value) {
     emit("out-of-range");
     return;
   }
@@ -55,11 +67,12 @@ function stepBy(delta: number) {
       <div class="flex justify-center">
         <RotaryDialGauge
           :model-value="modelValue"
-          :min="bounds.min"
-          :max="bounds.max"
+          :min="effectiveMin"
+          :max="effectiveMax"
           :step="bounds.step"
           :color="COLOR"
           :size="horizontal ? 'lg' : 'sm'"
+          :disabled="isLocked"
           label="Hartfrequentie regelaar"
           @update:model-value="emit('update:modelValue', $event)"
           @out-of-range="emit('out-of-range')"
@@ -87,7 +100,8 @@ function stepBy(delta: number) {
             <button
               type="button"
               aria-label="Hartfrequentie verlagen"
-              class="flex h-10 w-10 items-center justify-center rounded-xl border border-[#3a3a44] bg-[#1a1a20] text-lg font-medium text-white transition hover:border-white/60 hover:bg-[#23232c]"
+              :disabled="isLocked"
+              class="flex h-10 w-10 items-center justify-center rounded-xl border border-[#3a3a44] bg-[#1a1a20] text-lg font-medium text-white transition hover:border-white/60 hover:bg-[#23232c] disabled:cursor-not-allowed disabled:opacity-40"
               @click="stepBy(-bounds.step)"
             >
               −
@@ -95,7 +109,8 @@ function stepBy(delta: number) {
             <button
               type="button"
               aria-label="Hartfrequentie verhogen"
-              class="flex h-10 w-10 items-center justify-center rounded-xl border border-[#3a3a44] bg-[#1a1a20] text-lg font-medium text-white transition hover:border-white/60 hover:bg-[#23232c]"
+              :disabled="isLocked"
+              class="flex h-10 w-10 items-center justify-center rounded-xl border border-[#3a3a44] bg-[#1a1a20] text-lg font-medium text-white transition hover:border-white/60 hover:bg-[#23232c] disabled:cursor-not-allowed disabled:opacity-40"
               @click="stepBy(bounds.step)"
             >
               +
