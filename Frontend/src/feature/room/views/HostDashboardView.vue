@@ -339,14 +339,14 @@ onUnmounted(cancelPending);
 
 <template>
   <main
-    class="min-h-[calc(100vh-3.5rem)] bg-[#f7f5f0] px-4 py-8 text-black lg:px-8 lg:py-10"
+    class="min-h-[calc(100vh-3.5rem)] bg-[#f7f5f0] px-4 py-2 text-black lg:px-8 lg:py-6"
   >
     <section
-      class="mx-auto max-w-7xl rounded-xl border border-[#e2ded6] bg-white p-5 sm:p-8 lg:p-10"
+      class="mx-auto max-w-7xl rounded-xl border border-[#e2ded6] bg-white p-4 pb-3 sm:p-6 sm:pb-5 lg:p-8 lg:pb-6"
     >
       <template v-if="room">
-        <div class="mb-3 h-0.5 w-14 bg-[#ae9a64]"></div>
-        <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="mb-1 h-0.5 w-14 bg-[#ae9a64]"></div>
+        <div class="flex flex-wrap items-start justify-between">
           <div>
             <p
               class="mb-1 text-xs font-semibold uppercase tracking-widest text-gray-600"
@@ -358,10 +358,6 @@ onUnmounted(cancelPending);
             >
               {{ room.name }}
             </h1>
-            <p class="mt-3 text-base text-gray-600">
-              Deel de roomcode met je cursisten. Je kan intussen het scenario
-              kiezen.
-            </p>
           </div>
           <span
             role="status"
@@ -640,7 +636,7 @@ onUnmounted(cancelPending);
           </div>
         </div>
 
-        <div class="mt-6 border-t border-gray-200 pt-5">
+        <div class="mt-2 border-t border-gray-200 pt-2">
           <p v-if="!isHost" class="text-sm text-red-700">
             Je bent niet de eigenaar van deze room.
           </p>
