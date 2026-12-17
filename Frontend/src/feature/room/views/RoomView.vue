@@ -278,7 +278,7 @@ onUnmounted(() => {
               <h2
                 class="text-sm font-bold uppercase tracking-wider text-gray-400"
               >
-                Description
+                Beschrijving
               </h2>
               <p class="mt-2 whitespace-pre-wrap leading-relaxed">
                 {{ currentRoom.description }}
