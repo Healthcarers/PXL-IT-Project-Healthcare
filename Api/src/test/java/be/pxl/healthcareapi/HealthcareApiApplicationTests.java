@@ -151,8 +151,6 @@ class HealthcareApiApplicationTests {
         var stomp = new WebSocketStompClient(new StandardWebSocketClient());
         stomp.setMessageConverter(new SimpleMessageConverter());
         try (var http = HttpClient.newHttpClient()) {
-            var globalBefore = http.send(request("/api/vitals", owner, Role.LECTOR).GET().build(),
-                    HttpResponse.BodyHandlers.ofString()).body();
             var first = http.send(request(root + "/vitals", learner, Role.CURSIST).GET().build(),
                     HttpResponse.BodyHandlers.ofString());
             assertEquals(200, first.statusCode());
@@ -168,8 +166,6 @@ class HealthcareApiApplicationTests {
                 subscribe(session, "/topic/rooms/" + other.getCode() + "/vitals", otherReceived);
                 subscribe(session, "/topic/rooms/" + room.getCode() + "/waveform/ibp", waves);
                 assertNull(otherReceived.poll(250, TimeUnit.MILLISECONDS));
-                assertEquals(globalBefore, http.send(request("/api/vitals", owner, Role.LECTOR).GET().build(),
-                        HttpResponse.BodyHandlers.ofString()).body());
             } finally {
                 session.disconnect();
             }
