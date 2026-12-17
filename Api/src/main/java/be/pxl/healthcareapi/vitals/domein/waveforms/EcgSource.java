@@ -34,7 +34,7 @@ public class EcgSource implements BeatDrivenSource {
 
     @Override
     public double valueAt(double tMs, VitalsSnapshot v, RhythmType rhythm, BeatTimeline beats) {
-        if (v.heartRate() <= 0) return 0;
+        if (v.heartRate() <= 0 || rhythm == RhythmType.ASYSTOLE) return 0;
 
         double sum = 0;
         for (Beat b : beats.beats()) {
