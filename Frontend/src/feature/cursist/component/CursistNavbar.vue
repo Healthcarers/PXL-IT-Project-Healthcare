@@ -1,12 +1,20 @@
 <script setup lang="ts">
-import { RouterLink } from "vue-router";
-import { ref } from "vue";
+import { RouterLink, useRoute } from "vue-router";
+import { ref, watch } from "vue";
 import InfoDialog from "./InfoDialog.vue";
 
+const route = useRoute();
 const openInfo = ref(false);
 const emit = defineEmits<{
   "request-logout": [];
 }>();
+
+watch(
+  () => route.name,
+  (name) => {
+    if (name !== "monitor") openInfo.value = false;
+  },
+);
 
 function changeDialogState() {
   openInfo.value = !openInfo.value;
@@ -41,6 +49,7 @@ function changeDialogState() {
       </nav>
       <div class="flex items-center gap-2.5 justify-self-end">
         <button
+          v-if="route.name === 'monitor'"
           type="button"
           aria-label="Informatie"
           :aria-expanded="openInfo"

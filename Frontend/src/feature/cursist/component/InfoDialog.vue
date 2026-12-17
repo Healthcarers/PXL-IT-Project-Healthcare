@@ -32,7 +32,7 @@ watch(
   { immediate: true },
 );
 
-onUnmounted(async () => {
+onUnmounted(() => {
   window.removeEventListener("keydown", onKeydown);
 });
 </script>
@@ -58,7 +58,9 @@ onUnmounted(async () => {
       <div class="mt-5 space-y-5">
         <section>
           <h3 class="text-sm font-bold text-[#0b0b0d]">Beschrijving</h3>
-          <p class="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-[#52525b]">
+          <p
+            class="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-[#52525b]"
+          >
             {{
               roomStore.currentRoom?.description?.trim() ||
               "Geen beschrijving beschikbaar."
@@ -67,7 +69,9 @@ onUnmounted(async () => {
         </section>
         <section>
           <h3 class="text-sm font-bold text-[#0b0b0d]">Voorgeschiedenis</h3>
-          <p class="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-[#52525b]">
+          <p
+            class="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-[#52525b]"
+          >
             {{
               roomStore.currentRoom?.preHistory?.trim() ||
               "Geen voorgeschiedenis beschikbaar."
