@@ -12,6 +12,7 @@ const mockRoom: Room = {
   code: "ABC123",
   name: "Testroom",
   description: "Beschrijving",
+  preHistory: null,
   createdAt: "2026-11-13T10:00:00",
   status: "OPEN",
   ownerId: "user-1",
@@ -38,16 +39,12 @@ describe("roomService", () => {
 
     const result = await roomService.create({
       name: "Testroom",
-      description: "Beschrijving",
     });
 
     expect(result).toEqual(mockRoom);
     expect(apiRequest).toHaveBeenNthCalledWith(1, "/rooms", {
       method: "POST",
-      body: JSON.stringify({
-        name: "Testroom",
-        description: "Beschrijving",
-      }),
+      body: JSON.stringify({ name: "Testroom" }),
     });
     expect(apiRequest).toHaveBeenNthCalledWith(2, "/rooms/ABC123");
   });
@@ -67,6 +64,23 @@ describe("roomService", () => {
     await roomService.getByCode("ABC 123");
 
     expect(apiRequest).toHaveBeenCalledWith("/rooms/ABC%20123");
+  });
+
+  it("werkt de description en voorgeschiedenis van een room bij", async () => {
+    vi.mocked(apiRequest).mockResolvedValue(mockRoom);
+
+    await roomService.updateInformation("ABC 123", {
+      description: "Beschrijving",
+      preHistory: "Voorgeschiedenis",
+    });
+
+    expect(apiRequest).toHaveBeenCalledWith("/rooms/ABC%20123/details", {
+      method: "PATCH",
+      body: JSON.stringify({
+        description: "Beschrijving",
+        preHistory: "Voorgeschiedenis",
+      }),
+    });
   });
 
   it("sluit een room en haalt de bijgewerkte room op", async () => {

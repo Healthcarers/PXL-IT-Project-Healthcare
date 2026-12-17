@@ -21,6 +21,7 @@ const mockRoom: Room = {
   code: "ABC123",
   name: "Testroom",
   description: "Een testroom",
+  preHistory: null,
   createdAt: "2026-11-13T10:00:00",
   status: "OPEN",
   ownerId: "user-1",
@@ -51,7 +52,6 @@ describe("useRoom", () => {
 
     const result = await createRoom({
       name: "Testroom",
-      description: "Een testroom",
     });
 
     expect(result).toEqual(mockRoom);
@@ -71,7 +71,7 @@ describe("useRoom", () => {
     const { createRoom, loading, error } = useRoom();
 
     await expect(
-      createRoom({ name: "Testroom", description: null }),
+      createRoom({ name: "Testroom" }),
     ).rejects.toThrow("Create mislukt");
 
     expect(error.value).toBe("Create mislukt");

@@ -28,7 +28,12 @@ const scenarioError = ref("");
 const participantsError = ref("");
 const loadingScenarios = ref(false);
 const saving = ref(false);
+const savingRoomInformation = ref(false);
 const copyMessage = ref("");
+const roomDescription = ref("");
+const preHistory = ref("");
+const roomInformationMessage = ref("");
+const roomInformationError = ref("");
 const returningToCreate = ref(false);
 const startModalOpen = ref(false);
 const startingRoom = ref(false);
@@ -59,8 +64,21 @@ const busy = computed(
   () =>
     loading.value ||
     saving.value ||
+    savingRoomInformation.value ||
     loadingScenarios.value ||
     startingRoom.value,
+);
+watch(
+  room,
+  (currentRoom, previousRoom) => {
+    roomDescription.value = currentRoom?.description ?? "";
+    preHistory.value = currentRoom?.preHistory ?? "";
+    if (currentRoom?.id !== previousRoom?.id) {
+      roomInformationMessage.value = "";
+      roomInformationError.value = "";
+    }
+  },
+  { immediate: true },
 );
 const labels = {
   OPEN: "Wacht op cursisten",
@@ -165,6 +183,34 @@ async function chooseScenario(event: Event) {
   }
 }
 
+async function saveRoomInformation() {
+  if (busy.value || !isHost.value || room.value?.status === "CLOSED") return;
+
+  const request = version;
+  savingRoomInformation.value = true;
+  roomInformationMessage.value = "";
+  roomInformationError.value = "";
+
+  try {
+    const updatedRoom = await roomService.updateInformation(props.code, {
+      description: roomDescription.value.trim() || null,
+      preHistory: preHistory.value.trim() || null,
+    });
+    if (request !== version) return;
+
+    currentRoom.value = updatedRoom;
+    roomInformationMessage.value = "Roomgegevens opgeslagen.";
+  } catch (cause) {
+    if (request !== version) return;
+    roomInformationError.value =
+      cause instanceof Error
+        ? cause.message
+        : "De roomgegevens konden niet worden opgeslagen.";
+  } finally {
+    if (request === version) savingRoomInformation.value = false;
+  }
+}
+
 async function handleStart() {
   if (
     !startModalOpen.value ||
@@ -221,10 +267,13 @@ function cancelPending() {
   selected.value = undefined;
   scenarios.value = [];
   saving.value = false;
+  savingRoomInformation.value = false;
   loadingScenarios.value = false;
   copyMessage.value = "";
   participants.value = [];
   participantsError.value = "";
+  roomInformationMessage.value = "";
+  roomInformationError.value = "";
 }
 
 async function copyRoomCode() {
@@ -290,14 +339,14 @@ onUnmounted(cancelPending);
 
 <template>
   <main
-    class="min-h-[calc(100vh-3.5rem)] bg-[#f7f5f0] px-4 py-8 text-black lg:px-8 lg:py-10"
+    class="min-h-[calc(100vh-3.5rem)] bg-[#f7f5f0] px-4 py-4 text-black lg:px-8 lg:py-10"
   >
     <section
-      class="mx-auto max-w-7xl rounded-xl border border-[#e2ded6] bg-white p-5 sm:p-8 lg:p-10"
+      class="mx-auto max-w-7xl rounded-xl border border-[#e2ded6] p-5 bg-white sm:p-8 lg:p-10"
     >
       <template v-if="room">
         <div class="mb-3 h-0.5 w-14 bg-[#ae9a64]"></div>
-        <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="flex flex-wrap items-start justify-between">
           <div>
             <p
               class="mb-1 text-xs font-semibold uppercase tracking-widest text-gray-600"
@@ -309,10 +358,6 @@ onUnmounted(cancelPending);
             >
               {{ room.name }}
             </h1>
-            <p class="mt-3 text-base text-gray-600">
-              Deel de roomcode met je cursisten. Je kan intussen het scenario
-              kiezen.
-            </p>
           </div>
           <span
             role="status"
@@ -372,19 +417,7 @@ onUnmounted(cancelPending);
                 </p>
               </div>
             </div>
-            <div
-              v-if="room.description"
-              class="rounded-xl border border-[#e2ded6] p-4 lg:p-5"
-            >
-              <h2
-                class="text-xs font-bold uppercase tracking-wider text-gray-600"
-              >
-                Opdracht voor de cursisten
-              </h2>
-              <p class="mt-2 whitespace-pre-wrap text-base">
-                {{ room.description }}
-              </p>
-            </div>
+
             <section
               v-if="isHost"
               class="rounded-xl border border-[#ae9a64] bg-[#faf9f6] p-4 lg:p-5"
@@ -431,26 +464,26 @@ onUnmounted(cancelPending);
               </select>
               <ul
                 v-if="values"
-                class="mt-3 flex flex-wrap gap-2 text-sm font-semibold"
+                class="mt-3 flex flex-wrap gap-1 text-sm font-semibold"
                 aria-label="Basiswaarden"
               >
                 <li
-                  class="rounded-full bg-green-100 px-2 py-0.5 text-green-800"
+                  class="rounded-full bg-green-100 px-1 py-0.5 text-green-800"
                 >
                   HF {{ values.heartRate }}
                 </li>
-                <li class="rounded-full bg-red-100 px-2 py-0.5 text-red-800">
+                <li class="rounded-full bg-red-100 px-1 py-0.5 text-red-800">
                   BD {{ values.sysIbp }}/{{ values.diasIbp }}
                 </li>
-                <li class="rounded-full bg-sky-100 px-2 py-0.5 text-sky-800">
+                <li class="rounded-full bg-sky-100 px-1 py-0.5 text-sky-800">
                   SpO₂ {{ values.spo2 }} %
                 </li>
                 <li
-                  class="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800"
+                  class="rounded-full bg-amber-100 px-1 py-0.5 text-amber-800"
                 >
                   etCO₂ {{ values.etco2 }}
                 </li>
-                <li class="rounded-full bg-sky-100 px-2 py-0.5 text-sky-800">
+                <li class="rounded-full bg-sky-100 px-1 py-0.5 text-sky-800">
                   Temp {{ values.temperature }} °C
                 </li>
               </ul>
@@ -465,23 +498,25 @@ onUnmounted(cancelPending);
                 {{ scenarioError }}
               </p>
             </section>
-          </div>
 
-          <section aria-labelledby="participants-heading">
-            <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 id="participants-heading" class="text-xl font-extrabold">
-                Deelnemers
-              </h2>
-              <div class="flex items-center gap-2 text-sm text-gray-600">
-                <span>{{ participants.length }} in de room</span>
-                <button
-                  type="button"
-                  class="underline"
-                  :disabled="busy"
-                  @click="refreshDashboard"
-                >
-                  Vernieuwen
-                </button>
+            <section aria-labelledby="participants-heading">
+              <div
+                class="mb-3 flex flex-wrap items-center justify-between gap-2"
+              >
+                <h2 id="participants-heading" class="text-xl font-extrabold">
+                  Deelnemers
+                </h2>
+                <div class="flex items-center gap-2 text-sm text-gray-600">
+                  <span>{{ participants.length }} in de room</span>
+                  <button
+                    type="button"
+                    class="underline"
+                    :disabled="busy"
+                    @click="refreshDashboard"
+                  >
+                    Vernieuwen
+                  </button>
+                </div>
               </div>
               <p
                 v-if="participantsError"
@@ -490,47 +525,118 @@ onUnmounted(cancelPending);
               >
                 {{ participantsError }}
               </p>
-            </div>
-            <ul class="space-y-2">
-              <li
-                v-if="host"
-                class="flex items-center justify-between gap-2 rounded-xl border border-[#e2ded6] bg-[#f4f2ed] px-4 py-3"
-              >
-                <div>
-                  <p class="font-semibold">
-                    {{ host.firstname }} {{ host.lastname }}
-                  </p>
-                  <p class="text-sm text-gray-600">Lector</p>
-                </div>
-                <span
-                  class="rounded-full bg-[#ebe2cb] px-2 py-1 text-xs font-bold text-[#80602a]"
-                  >Host</span
+              <ul class="space-y-2">
+                <li
+                  v-if="host"
+                  class="flex items-center justify-between gap-2 rounded-xl border border-[#e2ded6] bg-[#f4f2ed] px-4 py-3"
                 >
-              </li>
-              <li
-                v-for="participant in learners"
-                :key="participant.id"
-                class="rounded-xl border border-[#e2ded6] px-4 py-3"
+                  <div>
+                    <p class="font-semibold">
+                      {{ host.firstname }} {{ host.lastname }}
+                    </p>
+                    <p class="text-sm text-gray-600">Lector</p>
+                  </div>
+                  <span
+                    class="rounded-full bg-[#ebe2cb] px-2 py-1 text-xs font-bold text-[#80602a]"
+                    >Host</span
+                  >
+                </li>
+                <li
+                  v-for="participant in learners"
+                  :key="participant.id"
+                  class="rounded-xl border border-[#e2ded6] px-4 py-3"
+                >
+                  <p class="font-semibold">
+                    {{ participant.firstname }} {{ participant.lastname }}
+                  </p>
+                  <p class="text-sm text-gray-600">Cursist</p>
+                </li>
+              </ul>
+              <div
+                v-if="!learners.length"
+                class="mt-3 rounded-xl border border-dashed border-[#d6d5d2] p-5 text-center"
               >
-                <p class="font-semibold">
-                  {{ participant.firstname }} {{ participant.lastname }}
+                <p class="font-semibold">Nog geen cursisten</p>
+                <p class="text-sm text-gray-600">
+                  Cursisten kunnen joinen met code {{ room.code }}.
                 </p>
-                <p class="text-sm text-gray-600">Cursist</p>
-              </li>
-            </ul>
-            <div
-              v-if="!learners.length"
-              class="mt-3 rounded-xl border border-dashed border-[#d6d5d2] p-5 text-center"
+              </div>
+            </section>
+          </div>
+
+          <div class="min-w-0">
+            <form
+              class="space-y-4 rounded-xl border border-[#e2ded6] bg-[#faf9f6] p-4 lg:p-5"
+              @submit.prevent="saveRoomInformation"
             >
-              <p class="font-semibold">Nog geen cursisten</p>
-              <p class="text-sm text-gray-600">
-                Cursisten kunnen joinen met code {{ room.code }}.
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <h3
+                  class="text-sm font-bold uppercase tracking-wider text-gray-700"
+                >
+                  Patiënt informatie
+                </h3>
+              </div>
+
+              <div>
+                <label
+                  for="room-description"
+                  class="mb-2 block text-sm font-semibold"
+                >
+                  Beschrijving
+                </label>
+                <textarea
+                  id="room-description"
+                  v-model="roomDescription"
+                  rows="3"
+                  maxlength="1000"
+                  :disabled="!isHost || room.status === 'CLOSED' || busy"
+                  @input="roomInformationMessage = ''"
+                  class="min-h-20 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm disabled:bg-gray-100"
+                />
+              </div>
+              <div>
+                <label
+                  for="room-pre-history"
+                  class="mb-2 block text-sm font-semibold"
+                >
+                  Voorgeschiedenis
+                </label>
+                <textarea
+                  id="room-pre-history"
+                  v-model="preHistory"
+                  rows="4"
+                  maxlength="1000"
+                  :disabled="!isHost || room.status === 'CLOSED' || busy"
+                  @input="roomInformationMessage = ''"
+                  class="min-h-24 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm disabled:bg-gray-100"
+                />
+              </div>
+              <button
+                type="submit"
+                :disabled="!isHost || room.status === 'CLOSED' || busy"
+                class="w-fit rounded-lg bg-black px-4 py-2 text-sm font-semibold text-white hover:bg-gray-800 disabled:opacity-50"
+              >
+                {{ savingRoomInformation ? "Opslaan…" : "Gegevens opslaan" }}
+              </button>
+              <p
+                v-if="roomInformationMessage"
+                role="status"
+                class="text-sm text-green-800"
+              >
+                {{ roomInformationMessage }}
               </p>
-            </div>
-          </section>
+              <p
+                v-if="roomInformationError"
+                role="alert"
+                class="text-sm text-red-800"
+              >
+                {{ roomInformationError }}
+              </p>
+            </form>
+          </div>
         </div>
 
-        <div class="mt-6 border-t border-gray-200 pt-5">
+        <div class="mt-2 border-t border-gray-200 pt-2">
           <p v-if="!isHost" class="text-sm text-red-700">
             Je bent niet de eigenaar van deze room.
           </p>

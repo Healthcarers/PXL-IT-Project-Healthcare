@@ -83,7 +83,6 @@ export async function createRoomAsLector(page: Page, roomName: string): Promise<
   }
 
   await nameField.fill(roomName);
-  await page.getByLabel('Opdracht voor de cursisten').fill('Automatische E2E-test');
   await page.getByRole('button', { name: 'Room aanmaken' }).click();
 
   await expect(page).toHaveURL(/\/host\/rooms\/[^/]+$/);

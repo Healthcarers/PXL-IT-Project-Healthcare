@@ -13,6 +13,7 @@ export interface Room {
   code: string;
   name: string;
   description: string | null;
+  preHistory: string | null;
   createdAt: string;
   status: RoomStatus;
   ownerId: string;
@@ -29,5 +30,9 @@ export interface RoomParticipant {
 
 export interface CreateRoomRequest {
   name: string;
+}
+
+export interface UpdateRoomInformationRequest {
   description: string | null;
+  preHistory: string | null;
 }

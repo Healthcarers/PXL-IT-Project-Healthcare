@@ -57,7 +57,7 @@ describe("CreateRoomView", () => {
 
     expect(wrapper.find("h1").text()).toBe("Room aanmaken");
     expect(wrapper.find("#name").exists()).toBe(true);
-    expect(wrapper.find("#description").exists()).toBe(true);
+    expect(wrapper.find("#description").exists()).toBe(false);
     expect(wrapper.find('button[type="submit"]').text()).toBe("Room aanmaken");
   });
 
@@ -117,13 +117,11 @@ describe("CreateRoomView", () => {
     const wrapper = await mountView();
 
     await wrapper.find("#name").setValue("  Testroom  ");
-    await wrapper.find("#description").setValue("  Testbeschrijving  ");
     await wrapper.find("form").trigger("submit");
     await flushPromises();
 
     expect(createRoomMock).toHaveBeenCalledWith({
       name: "Testroom",
-      description: "Testbeschrijving",
     });
 
     expect(replaceMock).toHaveBeenCalledWith({
@@ -132,7 +130,7 @@ describe("CreateRoomView", () => {
     });
   });
 
-  it("stuurt null als beschrijving wanneer deze leeg is", async () => {
+  it("maakt een room aan zonder opdrachtbeschrijving", async () => {
     createRoomMock.mockResolvedValue({ code: "XYZ789" });
 
     const wrapper = await mountView();
@@ -143,7 +141,6 @@ describe("CreateRoomView", () => {
 
     expect(createRoomMock).toHaveBeenCalledWith({
       name: "Testroom",
-      description: null,
     });
   });
 
