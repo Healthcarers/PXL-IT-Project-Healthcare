@@ -1,6 +1,8 @@
 package be.pxl.healthcareapi.vitals.services;
 
 import be.pxl.healthcareapi.vitals.domein.VitalsSnapshot;
+import be.pxl.healthcareapi.vitals.domein.rhythm.BeatTimeline;
+import be.pxl.healthcareapi.vitals.domein.rhythm.RhythmType;
 import be.pxl.healthcareapi.vitals.domein.waveforms.EcgSource;
 import be.pxl.healthcareapi.vitals.domein.waveforms.Etco2Source;
 import be.pxl.healthcareapi.vitals.domein.waveforms.IbpSource;
@@ -24,9 +26,10 @@ class WaveformStreamTest {
             int rampTicks
     ) {
         WaveformStream stream = new WaveformStream(source);
+        BeatTimeline beats = new BeatTimeline(1, 0);
         double prev = Double.NaN;
         for (int i = 0; i < warmupSamples; i++) {
-            prev = stream.nextSample(start);
+            prev = stream.nextSample(start, RhythmType.SINUS, beats);
         }
 
         int samplesPerTick = Math.max(1, source.sampleRate() / 10);
@@ -36,7 +39,7 @@ class WaveformStreamTest {
         for (int tick = 0; tick < rampTicks; tick++) {
             current = VitalsRampService.step(current, goal);
             for (int s = 0; s < samplesPerTick; s++) {
-                double sample = stream.nextSample(current);
+                double sample = stream.nextSample(current, RhythmType.SINUS, beats);
                 if (!Double.isNaN(prev)) {
                     maxJump = Math.max(maxJump, Math.abs(sample - prev));
                 }
@@ -104,18 +107,19 @@ class WaveformStreamTest {
     void flatlineAndApneaSnapImmediatelyWithoutSmoothingDelay() {
         WaveformStream ecgStream = new WaveformStream(new EcgSource());
         WaveformStream etco2Stream = new WaveformStream(new Etco2Source());
+        BeatTimeline beats = new BeatTimeline(1, 0);
 
         VitalsSnapshot active = vitals(75, 15);
         for (int i = 0; i < 40; i++) {
-            ecgStream.nextSample(active);
-            etco2Stream.nextSample(active);
+            ecgStream.nextSample(active, RhythmType.SINUS, beats);
+            etco2Stream.nextSample(active, RhythmType.SINUS, beats);
         }
 
-        assertThat(ecgStream.nextSample(vitals(0, 15))).isZero();
-        assertThat(etco2Stream.nextSample(vitals(75, 0))).isZero();
+        assertThat(ecgStream.nextSample(vitals(0, 15), RhythmType.SINUS, beats)).isZero();
+        assertThat(etco2Stream.nextSample(vitals(75, 0), RhythmType.SINUS, beats)).isZero();
 
         // Recovery from flatline immediately resumes valid finite samples
-        assertThat(ecgStream.nextSample(vitals(75, 15))).isFinite();
-        assertThat(etco2Stream.nextSample(vitals(75, 15))).isFinite();
+        assertThat(ecgStream.nextSample(vitals(75, 15), RhythmType.SINUS, beats)).isFinite();
+        assertThat(etco2Stream.nextSample(vitals(75, 15), RhythmType.SINUS, beats)).isFinite();
     }
 }

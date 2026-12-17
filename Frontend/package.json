@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@stomp/stompjs": "^7.5.0",
-    "axios": "^1.21.1",
+    "axios": "^1.22.0",
     "chart.js": "^4.6.1",
     "pinia": "^4.1.0",
     "uuid": "^14.0.3",
@@ -30,7 +30,7 @@
     "@testing-library/vue": "^8.1.0",
     "@types/node": "^24.19.2",
     "@vitejs/plugin-vue": "^6.1.0",
-    "@vitest/coverage-v8": "^5.0.5",
+    "@vitest/coverage-v8": "^5.1.2",
     "@vue/test-utils": "^2.5.1",
     "@vue/tsconfig": "^0.9.1",
     "enhanced-resolve": "^5.26.2",
@@ -41,6 +41,6 @@
     "vite": "^8.4.4",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.0.5",
-    "vue-tsc": "^3.3.13"
+    "vue-tsc": "^3.4.1"
   }
 }

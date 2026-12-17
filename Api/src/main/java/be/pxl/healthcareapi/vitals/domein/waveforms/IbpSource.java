@@ -1,6 +1,9 @@
 package be.pxl.healthcareapi.vitals.domein.waveforms;
 
 import be.pxl.healthcareapi.vitals.domein.VitalsSnapshot;
+import be.pxl.healthcareapi.vitals.domein.rhythm.Beat;
+import be.pxl.healthcareapi.vitals.domein.rhythm.BeatTimeline;
+import be.pxl.healthcareapi.vitals.domein.rhythm.RhythmType;
 import org.springframework.stereotype.Component;
 
 /**
@@ -13,9 +16,13 @@ import org.springframework.stereotype.Component;
  * changes the trace height directly.
  */
 @Component
-public class IbpSource implements WaveformSource {
+public class IbpSource implements BeatDrivenSource {
 
-    // Systolic upstroke and decay, as fractions of the cycle
+    private static final double MIN_PHASE = -0.35;
+    private static final double MAX_PHASE = 1.15;
+    private static final double MAX_PULSE_RR_MS = 2250.0;
+
+    // Systolic upstroke and decay, as fractions of the beat's RR interval after R-peak
     private static final double SYS_CENTER = 0.15;
     private static final double SYS_RISE = 0.06;
     private static final double SYS_FALL = 0.12;
@@ -38,28 +45,37 @@ public class IbpSource implements WaveformSource {
     }
 
     @Override
-    public double valueAt(double cycleMs, VitalsSnapshot v) {
+    public double valueAt(double tMs, VitalsSnapshot v, RhythmType rhythm, BeatTimeline beats) {
         if (v.heartRate() <= 0) return 0;
-        double p = cycleMs / periodMs(v);
 
-        double sysOffset = wrap(p - SYS_CENTER);
-        double systolic = gaussian(sysOffset, sysOffset < 0 ? SYS_RISE : SYS_FALL);
+        double wave = 0;
+        for (Beat b : beats.beats()) {
+            double rOffset = EcgSource.rOffsetMs(b.rrMs());
+            double pulseRr = Math.min(b.rrMs(), MAX_PULSE_RR_MS);
+            double p = (tMs - (b.onsetMs() + rOffset)) / pulseRr;
+            if (p > MIN_PHASE && p < MAX_PHASE) {
+                wave += beatWave(p);
+            }
+        }
 
-        double dicOffset = wrap(p - DIC_CENTER);
-        double dicrotic = DIC_AMP * gaussian(dicOffset, dicOffset < 0 ? DIC_RISE : DIC_FALL);
-
-        // Clamp so tiny Gaussian tails never dip below diastolic
-        double wave = Math.clamp(systolic + dicrotic, 0.0, 1.0);
+        // Clamp so overlapping beats or Gaussian tails stay within [0, 1]
+        wave = Math.clamp(wave, 0.0, 1.0);
 
         double pressure = v.diasIbp() + (v.sysIbp() - v.diasIbp()) * wave;
         return Math.min(yMax(), Math.max(yMin(), pressure));
     }
 
-    private static double gaussian(double d, double sigma) {
-        return Math.exp(-(d * d) / (2 * sigma * sigma));
+    private static double beatWave(double p) {
+        double sysOffset = p - SYS_CENTER;
+        double systolic = gaussian(sysOffset, sysOffset < 0 ? SYS_RISE : SYS_FALL);
+
+        double dicOffset = p - DIC_CENTER;
+        double dicrotic = DIC_AMP * gaussian(dicOffset, dicOffset < 0 ? DIC_RISE : DIC_FALL);
+
+        return systolic + dicrotic;
     }
 
-    private static double wrap(double d) {
-        return d - Math.rint(d);
+    private static double gaussian(double d, double sigma) {
+        return Math.exp(-(d * d) / (2 * sigma * sigma));
     }
 }

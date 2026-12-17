@@ -5,6 +5,9 @@ import be.pxl.healthcareapi.room.domein.RoomStatus;
 import be.pxl.healthcareapi.scenario.domein.Scenario;
 import be.pxl.healthcareapi.scenario.domein.ScenarioStatus;
 import be.pxl.healthcareapi.vitals.domein.VitalsSnapshot;
+import be.pxl.healthcareapi.vitals.domein.rhythm.HeartRateRange;
+import be.pxl.healthcareapi.vitals.domein.rhythm.RhythmType;
+import be.pxl.healthcareapi.vitals.dto.RhythmInfo;
 import be.pxl.healthcareapi.vitals.dto.VitalsResponse;
 import be.pxl.healthcareapi.vitals.dto.VitalsUpdateRequest;
 import be.pxl.healthcareapi.room.repository.RoomParticipantRepository;
@@ -263,6 +266,103 @@ class RoomSimulationServiceTest {
                 105.0, null, null, null, null, null, null, null));
         service.finishShockRecovery("ABC123", thirdShock.shockSequence(), thirdShock.preShockHeartRate());
         assertThat(service.get("ABC123", owner).vitals().heartRate()).isEqualTo(105.0);
+    }
+
+    @Test
+    void rhythmIsScopedPerRoomSnapsHeartRateImmediatelyAndBroadcastsOnRoomTopic() {
+        Room second = room("DEF456", scenario(ScenarioStatus.PUBLISHED, initial));
+        when(rooms.findByCode("DEF456")).thenReturn(Optional.of(second));
+        UUID learner = UUID.randomUUID();
+        when(participants.existsByRoomIdAndUserId(room.getId(), learner)).thenReturn(true);
+
+        assertThat(service.getRhythm("ABC123", learner)).isNull();
+        service.control("ABC123", owner, START);
+        assertThat(service.getRhythm("ABC123", learner)).isEqualTo(RhythmInfo.from(RhythmType.SINUS));
+        assertThat(service.getRhythm("DEF456", owner)).isNull();
+
+        clearInvocations(messaging);
+        var updated = service.updateRhythm("ABC123", owner, RhythmType.SINUS);
+        double defaultBpm = RhythmType.SINUS.heartRate().defaultBpm();
+        var expectedVitals = VitalsResponse.from(initial.withHeartRate(defaultBpm));
+
+        assertThat(updated.rhythm()).isEqualTo(RhythmInfo.from(RhythmType.SINUS));
+        assertThat(updated.vitals().heartRate()).isEqualTo(defaultBpm);
+        assertThat(service.getVitals("ABC123", learner).heartRate()).isEqualTo(defaultBpm);
+        assertThat(service.streamingStates().get("ABC123").vitals().heartRate()).isEqualTo(defaultBpm);
+        assertThat(service.streamingStates().get("ABC123").rhythm()).isEqualTo(RhythmType.SINUS);
+        verify(messaging).convertAndSend("/topic/rooms/ABC123/vitals", expectedVitals);
+        verify(messaging).convertAndSend("/topic/rooms/ABC123/rhythm", RhythmInfo.from(RhythmType.SINUS));
+        verify(messaging).convertAndSend("/topic/rooms/ABC123/simulation-changed", Boolean.TRUE);
+        verify(messaging, never()).convertAndSend(eq("/topic/rhythm"), any(Object.class));
+        verify(messaging, never()).convertAndSend(eq("/topic/rooms/DEF456/rhythm"), any(Object.class));
+        verify(messaging, never()).convertAndSend(eq("/topic/rooms/DEF456/vitals"), any(Object.class));
+    }
+
+    @Test
+    void rhythmEndpointsRejectNonMembersNonHostsAndNullType() {
+        UUID outsider = UUID.randomUUID();
+        when(participants.existsByRoomIdAndUserId(room.getId(), outsider)).thenReturn(false);
+
+        assertThatThrownBy(() -> service.getRhythm("ABC123", outsider))
+                .isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> service.updateRhythm("ABC123", outsider, RhythmType.SINUS))
+                .isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> service.updateRhythm("ABC123", owner, null))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void heartRateValidationAllowsZeroDownThroughSinusRangeAndEnforcesFutureRhythmMinimums() {
+        service.control("ABC123", owner, START);
+
+        assertThatCode(() -> service.updateVitals("ABC123", owner,
+                new VitalsUpdateRequest(0.0, null, null, null, null, null, null, null)))
+                .doesNotThrowAnyException();
+        assertThatCode(() -> service.updateVitals("ABC123", owner,
+                new VitalsUpdateRequest(30.0, null, null, null, null, null, null, null)))
+                .doesNotThrowAnyException();
+        assertThatCode(() -> service.updateVitals("ABC123", owner,
+                new VitalsUpdateRequest(220.0, null, null, null, null, null, null, null)))
+                .doesNotThrowAnyException();
+        assertThatThrownBy(() -> service.updateVitals("ABC123", owner,
+                new VitalsUpdateRequest(-1.0, null, null, null, null, null, null, null)))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.updateVitals("ABC123", owner,
+                new VitalsUpdateRequest(221.0, null, null, null, null, null, null, null)))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        HeartRateRange restrictedRange = new HeartRateRange(40, 75, 200);
+        assertThatCode(() -> RoomSimulationService.validateHeartRate(0.0, restrictedRange))
+                .doesNotThrowAnyException();
+        assertThatCode(() -> RoomSimulationService.validateHeartRate(40.0, restrictedRange))
+                .doesNotThrowAnyException();
+        assertThatThrownBy(() -> RoomSimulationService.validateHeartRate(30.0, restrictedRange))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> RoomSimulationService.validateHeartRate(201.0, restrictedRange))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void loadRestartAndShockRecoveryResetRhythmToSinus() {
+        UUID learner = UUID.randomUUID();
+        when(participants.existsByRoomIdAndUserId(room.getId(), learner)).thenReturn(true);
+
+        service.control("ABC123", owner, START);
+        var next = scenario(ScenarioStatus.PUBLISHED, VitalsSnapshot.defaults());
+        when(scenarios.findById(next.getId())).thenReturn(Optional.of(next));
+
+        var loaded = service.load("ABC123", owner, next.getId());
+        assertThat(loaded.rhythm()).isEqualTo(RhythmInfo.from(RhythmType.SINUS));
+
+        var restarted = service.control("ABC123", owner, RESTART);
+        assertThat(restarted.rhythm()).isEqualTo(RhythmInfo.from(RhythmType.SINUS));
+
+        var shock = service.startShockFlatline("ABC123", learner);
+        clearInvocations(messaging);
+        service.finishShockRecovery("ABC123", shock.shockSequence(), shock.preShockHeartRate());
+
+        assertThat(service.streamingStates().get("ABC123").rhythm()).isEqualTo(RhythmType.SINUS);
+        verify(messaging).convertAndSend("/topic/rooms/ABC123/rhythm", RhythmInfo.from(RhythmType.SINUS));
     }
 
     private Room room(String code, Scenario scenario) {
