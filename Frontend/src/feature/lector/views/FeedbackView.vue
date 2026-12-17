@@ -556,7 +556,7 @@ function retryLoadEvaluation() {
       <button
         v-if="!loading && !error && !editingFeedbackItems"
         type="button"
-        aria-label="Feedbackitems aanpassen"
+        aria-label="Feedbackitems toevoegen"
         class="mt-3 inline-flex w-fit items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold"
         :class="
           embedded
@@ -569,7 +569,7 @@ function retryLoadEvaluation() {
           <path d="M10.8 2.2a1.4 1.4 0 0 1 2 2L5.5 11.5l-2.8.8.8-2.8 7.3-7.3Z" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
           <path d="M2.5 13.5h11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
         </svg>
-        Feedbackitems aanpassen
+        Feedbackitems toevoegen
       </button>
       <form
         v-if="!loading && !error && editingFeedbackItems"
