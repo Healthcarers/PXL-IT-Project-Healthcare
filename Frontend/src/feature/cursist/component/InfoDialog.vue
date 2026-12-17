@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { onUnmounted, watch } from "vue";
+import { useRoomStore } from "../../room/stores/roomStore";
+
+const roomStore = useRoomStore();
 
 const props = withDefaults(
   defineProps<{
@@ -29,7 +32,9 @@ watch(
   { immediate: true },
 );
 
-onUnmounted(() => window.removeEventListener("keydown", onKeydown));
+onUnmounted(async () => {
+  window.removeEventListener("keydown", onKeydown);
+});
 </script>
 
 <template>
@@ -42,7 +47,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
     @click.self="emit('close')"
   >
     <div
-      class="w-full max-w-[440px] rounded-3xl bg-white p-7 text-[#0b0b0d] shadow-2xl sm:p-8"
+      class="max-h-[85vh] w-full max-w-[440px] overflow-y-auto rounded-3xl bg-white p-7 text-[#0b0b0d] shadow-2xl sm:p-8"
     >
       <h2
         id="info-dialog-title"
@@ -50,7 +55,26 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
       >
         Informatie
       </h2>
-      <p class="mt-3 text-sm leading-relaxed text-[#52525b]">Het werkt my G</p>
+      <div class="mt-5 space-y-5">
+        <section>
+          <h3 class="text-sm font-bold text-[#0b0b0d]">Beschrijving</h3>
+          <p class="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-[#52525b]">
+            {{
+              roomStore.currentRoom?.description?.trim() ||
+              "Geen beschrijving beschikbaar."
+            }}
+          </p>
+        </section>
+        <section>
+          <h3 class="text-sm font-bold text-[#0b0b0d]">Voorgeschiedenis</h3>
+          <p class="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-[#52525b]">
+            {{
+              roomStore.currentRoom?.preHistory?.trim() ||
+              "Geen voorgeschiedenis beschikbaar."
+            }}
+          </p>
+        </section>
+      </div>
       <div class="mt-7 flex justify-end">
         <button
           type="button"

@@ -1,19 +1,19 @@
-import { defineStore } from 'pinia'
-import { ref } from 'vue'
-import type { Room, RoomParticipant } from '../types/room'
+import { defineStore } from "pinia";
+import { ref } from "vue";
+import type { Room, RoomParticipant } from "../types/room";
 
-export const useRoomStore = defineStore('room', () => {
-  const currentRoom = ref<Room | null>(null)
-  const participants = ref<RoomParticipant[]>([])
+export const useRoomStore = defineStore("room", () => {
+  const currentRoom = ref<Room | null>(null);
+  const participants = ref<RoomParticipant[]>([]);
 
   function setRoom(room: Room) {
-    if (currentRoom.value?.id !== room.id) participants.value = []
-    currentRoom.value = room
+    if (currentRoom.value?.id !== room.id) participants.value = [];
+    currentRoom.value = room;
   }
 
   function clearRoom() {
-    currentRoom.value = null
-    participants.value = []
+    currentRoom.value = null;
+    participants.value = [];
   }
 
   return {
@@ -21,5 +21,5 @@ export const useRoomStore = defineStore('room', () => {
     participants,
     setRoom,
     clearRoom,
-  }
-})
+  };
+});
