@@ -26,7 +26,6 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.mockito.Mockito.inOrder;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -145,20 +144,18 @@ class AdminControllerTests {
         String token = "admin-token";
         UUID lectorId = UUID.randomUUID();
         Person lector = mock(Person.class);
-        lenient().when(lector.getId()).thenReturn(lectorId);
-        lenient().when(lector.getFirstname()).thenReturn("Ada");
-        lenient().when(lector.getLastname()).thenReturn("Lovelace");
-        lenient().when(lector.getEmail()).thenReturn("ada@example.com");
-        lenient().when(lector.getRole()).thenReturn(Role.LECTOR);
-        lenient().when(lector.getCreatedAt()).thenReturn(LocalDate.of(2025, 1, 2));
+        when(lector.getId()).thenReturn(lectorId);
+        when(lector.getFirstname()).thenReturn("Ada");
+        when(lector.getLastname()).thenReturn("Lovelace");
+        when(lector.getEmail()).thenReturn("ada@example.com");
+        when(lector.getRole()).thenReturn(Role.LECTOR);
+        when(lector.getCreatedAt()).thenReturn(LocalDate.of(2025, 1, 2));
 
         Person cursist = mock(Person.class);
-        lenient().when(cursist.getId()).thenReturn(UUID.randomUUID());
-        lenient().when(cursist.getFirstname()).thenReturn("Ada");
-        lenient().when(cursist.getLastname()).thenReturn("Student");
-        lenient().when(cursist.getEmail()).thenReturn("student@example.com");
-        lenient().when(cursist.getRole()).thenReturn(Role.CURSIST);
-        lenient().when(cursist.getCreatedAt()).thenReturn(LocalDate.of(2025, 1, 3));
+        when(cursist.getFirstname()).thenReturn("Ada");
+        when(cursist.getLastname()).thenReturn("Student");
+        when(cursist.getEmail()).thenReturn("student@example.com");
+        when(cursist.getRole()).thenReturn(Role.CURSIST);
 
         when(personRepo.findAll()).thenReturn(List.of(lector, cursist));
         when(jwtDecoder.decode(token)).thenReturn(withTokenValue(token)

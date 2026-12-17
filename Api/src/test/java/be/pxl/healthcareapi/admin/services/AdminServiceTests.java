@@ -29,7 +29,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.inOrder;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -95,7 +94,8 @@ class AdminServiceTests {
     void getAccounts_ShouldFilterBySearchAndRoleCaseInsensitively() {
         Person lector = mockPerson(UUID.randomUUID(), "Inge", "Maes", "Inge.Maes@pxl.be", Role.LECTOR);
         Person cursist = mockPerson(UUID.randomUUID(), "Test", "User", "test.user@student.pxl.be", Role.CURSIST);
-        Person admin = mockPerson(UUID.randomUUID(), "Admin", "PXL", "admin@pxl.be", Role.ADMIN);
+        Person admin = mock(Person.class);
+        when(admin.getRole()).thenReturn(Role.ADMIN);
         when(personRepo.findAll()).thenReturn(List.of(lector, cursist, admin));
 
         assertEquals(1, adminService.getAccounts("inge maes", null).size());
@@ -110,12 +110,12 @@ class AdminServiceTests {
 
     private static Person mockPerson(UUID id, String first, String last, String email, Role role) {
         Person person = mock(Person.class);
-        lenient().when(person.getId()).thenReturn(id);
-        lenient().when(person.getFirstname()).thenReturn(first);
-        lenient().when(person.getLastname()).thenReturn(last);
-        lenient().when(person.getEmail()).thenReturn(email);
-        lenient().when(person.getRole()).thenReturn(role);
-        lenient().when(person.getCreatedAt()).thenReturn(LocalDate.of(2025, 1, 2));
+        when(person.getId()).thenReturn(id);
+        when(person.getFirstname()).thenReturn(first);
+        when(person.getLastname()).thenReturn(last);
+        when(person.getEmail()).thenReturn(email);
+        when(person.getRole()).thenReturn(role);
+        when(person.getCreatedAt()).thenReturn(LocalDate.of(2025, 1, 2));
         return person;
     }
 
