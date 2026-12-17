@@ -183,4 +183,13 @@ class IbpSourceTest {
         assertThat(max).isCloseTo(120, within(0.5));
         assertThat(src.valueAt(3_500, snap, RhythmType.SINUS, beats)).isCloseTo(80, within(0.5));
     }
+
+    @Test
+    void asystoleReturnsZero() {
+        VitalsSnapshot snap = withBp(75, 120, 80);
+        BeatTimeline beats = new BeatTimeline(1, 0);
+        beats.extendTo(1_000, 75, RhythmType.SINUS);
+
+        assertThat(src.valueAt(300, snap, RhythmType.ASYSTOLE, beats)).isZero();
+    }
 }

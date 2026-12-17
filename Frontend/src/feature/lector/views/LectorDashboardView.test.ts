@@ -160,6 +160,14 @@ describe("LectorDashboardView.vue", () => {
     } as unknown as ReturnType<typeof useRoom>);
 
     vi.spyOn(api, "get").mockImplementation((url: string) => {
+      if (url === "/rhythms") {
+        return Promise.resolve({
+          data: [
+            { type: "SINUS", min: 0, defaultBpm: 75, max: 220 },
+            { type: "ASYSTOLE", min: 0, defaultBpm: 0, max: 0 },
+          ],
+        });
+      }
       if (url === "/rooms/48K7QX/vitals" || url === "/rooms/NEW123/vitals") {
         return Promise.resolve({
           data: {
@@ -488,5 +496,81 @@ describe("LectorDashboardView.vue", () => {
     });
     await router.push("/host/rooms/48K7QX/dashboard");
     expect(router.currentRoute.value.name).toBe("lector-dashboard");
+  });
+
+  it("toont beschikbare ritmes, schakelt naar ASYSTOLE met HF 0 en vergrendelt HF-knoppen", async () => {
+    const putSpy = vi.spyOn(api, "put").mockResolvedValue({
+      data: {
+        scenario: null,
+        status: "RUNNING",
+        elapsedMillis: 1000,
+        vitals: {
+          heartRate: 0,
+          spo2: 98,
+          respRate: 16,
+          etco2: 38,
+          ampScale: 1,
+          sysIbp: 120,
+          diasIbp: 80,
+          temperature: 36.8,
+        },
+        rhythm: { type: "ASYSTOLE", min: 0, defaultBpm: 0, max: 0 },
+      },
+    });
+
+    const wrapper = mountDashboard();
+    await flushPromises();
+
+    const select = wrapper.get('[data-testid="rhythm-select"]');
+    const options = select.findAll("option").map((o) => ({
+      value: o.attributes("value"),
+      label: o.text(),
+    }));
+    expect(options).toEqual([
+      { value: "SINUS", label: "Sinusritme" },
+      { value: "ASYSTOLE", label: "Asystolie" },
+    ]);
+
+    await select.setValue("ASYSTOLE");
+    await flushPromises();
+
+    expect(putSpy).toHaveBeenCalledWith("/rooms/48K7QX/simulation/rhythm", {
+      type: "ASYSTOLE",
+    });
+    expect(wrapper.get('[data-testid="hf-value"]').text()).toBe("0");
+    expect(
+      wrapper.get('button[aria-label="Hartfrequentie verlagen"]').attributes("disabled"),
+    ).toBeDefined();
+    expect(
+      wrapper.get('button[aria-label="Hartfrequentie verhogen"]').attributes("disabled"),
+    ).toBeDefined();
+
+    wrapper.unmount();
+  });
+
+  it("houdt SINUS actief wanneer hartfrequentie op 0 wordt gezet", async () => {
+    const putSpy = vi.spyOn(api, "put");
+    const patchSpy = vi.spyOn(api, "patch").mockResolvedValue({ data: {} });
+
+    const wrapper = mountDashboard();
+    await flushPromises();
+
+    // Stel HF in op 1 via de dial en verlaag naar 0
+    const decreaseBtn = wrapper.get('button[aria-label="Hartfrequentie verlagen"]');
+    for (let i = 0; i < 75; i++) {
+      await decreaseBtn.trigger("click");
+    }
+    await flushPromises();
+
+    expect(wrapper.get('[data-testid="hf-value"]').text()).toBe("0");
+    expect(patchSpy).toHaveBeenLastCalledWith("/rooms/48K7QX/simulation/vitals", {
+      heartRate: 0,
+    });
+    expect(putSpy).not.toHaveBeenCalled();
+    expect(
+      (wrapper.get('[data-testid="rhythm-select"]').element as HTMLSelectElement).value,
+    ).toBe("SINUS");
+
+    wrapper.unmount();
   });
 });

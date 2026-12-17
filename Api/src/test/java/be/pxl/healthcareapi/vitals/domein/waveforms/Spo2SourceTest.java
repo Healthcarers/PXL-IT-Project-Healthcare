@@ -190,6 +190,14 @@ class Spo2SourceTest {
         assertThat(src.valueAt(3_500, snap, RhythmType.SINUS, beats)).isCloseTo(0.05, within(0.01));
     }
 
+    @Test
+    void asystoleReturnsBaseline() {
+        BeatTimeline beats = new BeatTimeline(1, 0);
+        beats.extendTo(1_000, 60, RhythmType.SINUS);
+
+        assertThat(src.valueAt(420, v, RhythmType.ASYSTOLE, beats)).isCloseTo(0.05, within(1e-9));
+    }
+
     private double findPeakMsInFirstBeat(VitalsSnapshot snap) {
         BeatTimeline beats = new BeatTimeline(1, 0);
         double start = delayMs(snap);
