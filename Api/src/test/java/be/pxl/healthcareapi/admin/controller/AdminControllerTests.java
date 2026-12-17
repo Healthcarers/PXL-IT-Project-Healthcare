@@ -140,6 +140,48 @@ class AdminControllerTests {
     }
 
     @Test
+    void getAccounts_ShouldFilterBySearchAndRoleQueryParams() throws Exception {
+        String token = "admin-token";
+        UUID lectorId = UUID.randomUUID();
+        Person lector = mock(Person.class);
+        when(lector.getId()).thenReturn(lectorId);
+        when(lector.getFirstname()).thenReturn("Ada");
+        when(lector.getLastname()).thenReturn("Lovelace");
+        when(lector.getEmail()).thenReturn("ada@example.com");
+        when(lector.getRole()).thenReturn(Role.LECTOR);
+        when(lector.getCreatedAt()).thenReturn(LocalDate.of(2025, 1, 2));
+
+        Person cursist = mock(Person.class);
+        when(cursist.getFirstname()).thenReturn("Ada");
+        when(cursist.getLastname()).thenReturn("Student");
+        when(cursist.getEmail()).thenReturn("student@example.com");
+        when(cursist.getRole()).thenReturn(Role.CURSIST);
+
+        when(personRepo.findAll()).thenReturn(List.of(lector, cursist));
+        when(jwtDecoder.decode(token)).thenReturn(withTokenValue(token)
+                .header("alg", "HS256")
+                .subject("admin-id")
+                .claim("role", "ADMIN")
+                .issuedAt(Instant.now())
+                .expiresAt(Instant.now().plusSeconds(900))
+                .build());
+
+        mockMvc.perform(get("/api/admin/accounts")
+                        .param("search", "lovelace")
+                        .param("role", "LECTOR")
+                        .cookie(new Cookie("access_token", token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(lectorId.toString()));
+
+        mockMvc.perform(get("/api/admin/accounts")
+                        .param("search", "onbekend")
+                        .cookie(new Cookie("access_token", token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
     void changePersonRole_ShouldAcceptUuidRequestBodyForAdminRole() throws Exception {
         String token = "admin-token";
         PersonIdRequest request = new PersonIdRequest(UUID.randomUUID().toString());
