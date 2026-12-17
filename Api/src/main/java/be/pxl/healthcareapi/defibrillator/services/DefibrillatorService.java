@@ -1,7 +1,10 @@
 package be.pxl.healthcareapi.defibrillator.services;
 
-import be.pxl.healthcareapi.vitals.domein.VitalsSnapshot;
+import be.pxl.healthcareapi.defibrillator.dto.DefibrillatorPacingRequest;
 import be.pxl.healthcareapi.defibrillator.dto.DefibrillatorShockRequest;
+import be.pxl.healthcareapi.defibrillator.dto.PacingStatusResponse;
+import be.pxl.healthcareapi.vitals.domein.VitalsSnapshot;
+import be.pxl.healthcareapi.vitals.domein.rhythm.PacingState;
 import be.pxl.healthcareapi.vitals.dto.VitalsResponse;
 import be.pxl.healthcareapi.vitals.services.VitalsRampService;
 import be.pxl.healthcareapi.room.services.RoomSimulationOperations;
@@ -32,6 +35,7 @@ import java.util.concurrent.atomic.AtomicLong;
 public class DefibrillatorService {
     private static final Logger log = LoggerFactory.getLogger(DefibrillatorService.class);
     private static final String VITALS_TOPIC = "/topic/vitals";
+    private static final String PACING_TOPIC = "/topic/pacing";
     private static final String GLOBAL_RECOVERY_KEY = "__GLOBAL__";
     public static final Duration DEFAULT_RECOVERY_DELAY = Duration.ofSeconds(2);
 
@@ -118,6 +122,27 @@ public class DefibrillatorService {
         return deliverGlobalShock();
     }
 
+    /**
+     * Stelt actieve transcutane hartstimulatie (pacing) in voor een room-simulatie of de globale monitor.
+     */
+    public PacingStatusResponse updatePacing(DefibrillatorPacingRequest request, UUID userId) {
+        if (request == null || request.active() == null || request.ratePpm() == null || request.currentMa() == null) {
+            throw new IllegalArgumentException("Pacing-instellingen (status, frequentie en stroomsterkte) zijn verplicht");
+        }
+
+        PacingState pacing = new PacingState(request.active(), request.ratePpm(), request.currentMa());
+        if (request.roomCode() != null && !request.roomCode().isBlank()) {
+            return roomSimulationService.updatePacing(request.roomCode().trim(), userId, pacing);
+        }
+
+        synchronized (globalShockLock) {
+            PacingStatusResponse status = vitalsRampService.updatePacing(pacing);
+            broadcastGlobal(vitalsRampService.effectiveCurrent());
+            messaging.convertAndSend(PACING_TOPIC, status);
+            return status;
+        }
+    }
+
     int pendingRecoveryCount() {
         return pendingRecoveries.size();
     }
@@ -141,6 +166,7 @@ public class DefibrillatorService {
             long sequence = globalShockSequence.incrementAndGet();
             VitalsRampService.ShockResult result = vitalsRampService.startShockFlatline();
             broadcastGlobal(result.flatline());
+            messaging.convertAndSend(PACING_TOPIC, PacingStatusResponse.from(PacingState.OFF, 0.0));
 
             scheduleRecovery(GLOBAL_RECOVERY_KEY, sequence, () ->
                     completeGlobalRecovery(sequence, result.heartRateGeneration(), result.previousHeartRate())

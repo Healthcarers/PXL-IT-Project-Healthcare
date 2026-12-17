@@ -168,4 +168,30 @@ describe("DefibrillatorPanel.vue", () => {
     expect(shockBtn.attributes("disabled")).toBeDefined();
     expect(chargeBtn.attributes("disabled")).toBeUndefined();
   });
+
+  it("switches cleanly between Defibrillatie and Pacing tabs and displays active pacing indicator", async () => {
+    const wrapper = mount(DefibrillatorPanel, { props: { roomCode: "ABC123" } });
+
+    expect(wrapper.find('[data-testid="energy-value"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="pacing-on-button"]').exists()).toBe(false);
+
+    await wrapper.get('[data-testid="tab-pacing"]').trigger("click");
+    expect(wrapper.find('[data-testid="energy-value"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="pacing-on-button"]').exists()).toBe(true);
+
+    useDefibStore().syncPacingFromServer({
+      active: true,
+      ratePpm: 70,
+      currentMa: 60,
+      capturing: true,
+      effectiveHeartRate: 70,
+    });
+    await flushPromises();
+
+    await wrapper.get('[data-testid="tab-defibrillation"]').trigger("click");
+    expect(wrapper.find('[data-testid="energy-value"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="tab-pacing-indicator"]').exists()).toBe(
+      true,
+    );
+  });
 });

@@ -1,6 +1,8 @@
 package be.pxl.healthcareapi.room.services;
 
+import be.pxl.healthcareapi.defibrillator.dto.PacingStatusResponse;
 import be.pxl.healthcareapi.vitals.domein.VitalsSnapshot;
+import be.pxl.healthcareapi.vitals.domein.rhythm.PacingState;
 import be.pxl.healthcareapi.vitals.domein.rhythm.RhythmType;
 import be.pxl.healthcareapi.vitals.dto.RhythmInfo;
 import be.pxl.healthcareapi.vitals.dto.VitalsResponse;
@@ -15,6 +17,10 @@ public interface RoomSimulationOperations {
     VitalsResponse getVitals(String code, UUID userId);
 
     RhythmInfo getRhythm(String code, UUID userId);
+
+    PacingStatusResponse getPacing(String code, UUID userId);
+
+    PacingStatusResponse updatePacing(String code, UUID userId, PacingState pacing);
 
     RoomSimulationService.State load(String code, UUID userId, UUID scenarioId);
 

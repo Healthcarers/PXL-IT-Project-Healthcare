@@ -50,7 +50,7 @@ public class Spo2Source implements BeatDrivenSource {
 
         double wave = 0;
         for (Beat b : beats.beats()) {
-            double delay = EcgSource.rOffsetMs(b.rrMs()) + PULSE_TRANSIT_MS;
+            double delay = EcgSource.rOffsetMs(b) + PULSE_TRANSIT_MS;
             double pulseRr = Math.min(b.rrMs(), MAX_PULSE_RR_MS);
             double p = (tMs - (b.onsetMs() + delay)) / pulseRr;
             if (p > MIN_PHASE && p < MAX_PHASE) {

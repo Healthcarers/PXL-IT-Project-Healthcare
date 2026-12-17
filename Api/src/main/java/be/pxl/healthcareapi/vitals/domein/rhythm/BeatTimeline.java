@@ -42,6 +42,10 @@ public final class BeatTimeline {
     }
 
     public void extendTo(double tMs, double heartRate, RhythmType rhythm) {
+        extendTo(tMs, heartRate, rhythm, false);
+    }
+
+    public void extendTo(double tMs, double heartRate, RhythmType rhythm, boolean paced) {
         double horizon = tMs + LOOKAHEAD_MS;
 
         if (heartRate <= 0) {
@@ -51,15 +55,16 @@ public final class BeatTimeline {
         }
 
         double rr = 60000.0 / heartRate;
+        double effectiveJitter = paced ? 0.0 : jitterFraction;
         double maxNext = beats.isEmpty()
                 ? horizon
-                : Math.max(horizon, beats.getLast().onsetMs() + rr * (1 + jitterFraction));
+                : Math.max(horizon, beats.getLast().onsetMs() + rr * (1 + effectiveJitter));
         if (nextOnsetMs > maxNext) {
             nextOnsetMs = maxNext;
         }
         while (nextOnsetMs <= horizon) {
-            beats.add(new Beat(nextOnsetMs, rr));
-            nextOnsetMs += rr * (1 + jitterFraction * (2 * random.nextDouble() - 1));
+            beats.add(new Beat(nextOnsetMs, rr, paced));
+            nextOnsetMs += rr * (1 + effectiveJitter * (2 * random.nextDouble() - 1));
         }
         beats.removeIf(b -> b.onsetMs() < tMs - KEEP_MS);
     }

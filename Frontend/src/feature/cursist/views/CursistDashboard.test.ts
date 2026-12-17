@@ -32,6 +32,7 @@ describe("CursistDashboard.vue", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     vi.restoreAllMocks();
+    vi.spyOn(defibrillatorService, "getRoomPacing").mockResolvedValue(null);
   });
 
   afterEach(() => {
@@ -172,5 +173,26 @@ describe("CursistDashboard.vue", () => {
       roomCode: "PR38RM",
     });
     wrapper.unmount();
+  });
+
+  it("syncs initial pacing state and shows the pacing badge in the monitor top bar", async () => {
+    vi.spyOn(defibrillatorService, "getRoomPacing").mockResolvedValue({
+      active: true,
+      ratePpm: 80,
+      currentMa: 65,
+      capturing: true,
+      effectiveHeartRate: 80,
+    });
+
+    const wrapper = mount(CursistDashboard, { props: { roomCode: "RM99" } });
+    await vi.dynamicImportSettled();
+    await flushPromises();
+
+    expect(wrapper.get('[data-testid="pacing-active-badge"]').text()).toContain(
+      "Pacing: 80 ppm · 65 mA",
+    );
+
+    wrapper.unmount();
+    expect(useDefibStore().pacingActive).toBe(false);
   });
 });

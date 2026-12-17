@@ -1,6 +1,8 @@
 package be.pxl.healthcareapi.defibrillator.controllers;
 
+import be.pxl.healthcareapi.defibrillator.dto.DefibrillatorPacingRequest;
 import be.pxl.healthcareapi.defibrillator.dto.DefibrillatorShockRequest;
+import be.pxl.healthcareapi.defibrillator.dto.PacingStatusResponse;
 import be.pxl.healthcareapi.vitals.dto.VitalsResponse;
 import be.pxl.healthcareapi.exception.BadRequestException;
 import be.pxl.healthcareapi.defibrillator.services.DefibrillatorService;
@@ -9,6 +11,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -38,6 +41,17 @@ public class DefibrillatorController {
         return ResponseEntity.ok(VitalsResponse.from(
                 defibrillatorService.deliverShock(request, userId(jwt))
         ));
+    }
+
+    /**
+     * Zet actieve hartstimulatie (pacing) aan/uit of past frequentie (ppm) en stroomsterkte (mA) aan.
+     */
+    @PutMapping("/pacing")
+    public ResponseEntity<PacingStatusResponse> pacing(
+            @Valid @RequestBody DefibrillatorPacingRequest request,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+        return ResponseEntity.ok(defibrillatorService.updatePacing(request, userId(jwt)));
     }
 
     private static UUID userId(Jwt jwt) {

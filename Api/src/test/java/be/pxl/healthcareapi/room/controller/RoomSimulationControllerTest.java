@@ -1,6 +1,7 @@
 package be.pxl.healthcareapi.room.controller;
 
 import be.pxl.healthcareapi.authentication.config.SecurityConfig;
+import be.pxl.healthcareapi.defibrillator.dto.PacingStatusResponse;
 import be.pxl.healthcareapi.room.services.RoomSimulationOperations;
 import be.pxl.healthcareapi.room.services.RoomSimulationService;
 import be.pxl.healthcareapi.vitals.domein.VitalsSnapshot;
@@ -121,5 +122,25 @@ class RoomSimulationControllerTest {
                 .andExpect(jsonPath("$.rhythm.defaultBpm").value(75.0));
 
         verify(simulations).updateRhythm("ABC123", userId, RhythmType.SINUS);
+    }
+
+    @Test
+    void getPacingRequiresMemberRoleAndHandlesReadyVsActive() throws Exception {
+        mockMvc.perform(get("/api/rooms/ABC123/pacing"))
+                .andExpect(status().isUnauthorized());
+
+        when(simulations.getPacing("ABC123", userId)).thenReturn(null);
+        mockMvc.perform(get("/api/rooms/ABC123/pacing").with(cursistJwt()))
+                .andExpect(status().isNoContent());
+
+        when(simulations.getPacing("ABC123", userId))
+                .thenReturn(new PacingStatusResponse(true, 70, 60, true, 70.0));
+        mockMvc.perform(get("/api/rooms/ABC123/pacing").with(lectorJwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.active").value(true))
+                .andExpect(jsonPath("$.ratePpm").value(70))
+                .andExpect(jsonPath("$.currentMa").value(60))
+                .andExpect(jsonPath("$.capturing").value(true))
+                .andExpect(jsonPath("$.effectiveHeartRate").value(70.0));
     }
 }

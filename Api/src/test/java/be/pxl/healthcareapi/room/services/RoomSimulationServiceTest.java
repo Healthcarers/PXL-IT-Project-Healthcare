@@ -4,8 +4,10 @@ import be.pxl.healthcareapi.room.domein.Room;
 import be.pxl.healthcareapi.room.domein.RoomStatus;
 import be.pxl.healthcareapi.scenario.domein.Scenario;
 import be.pxl.healthcareapi.scenario.domein.ScenarioStatus;
+import be.pxl.healthcareapi.defibrillator.dto.PacingStatusResponse;
 import be.pxl.healthcareapi.vitals.domein.VitalsSnapshot;
 import be.pxl.healthcareapi.vitals.domein.rhythm.HeartRateRange;
+import be.pxl.healthcareapi.vitals.domein.rhythm.PacingState;
 import be.pxl.healthcareapi.vitals.domein.rhythm.RhythmType;
 import be.pxl.healthcareapi.vitals.dto.RhythmInfo;
 import be.pxl.healthcareapi.vitals.dto.VitalsResponse;
@@ -363,6 +365,57 @@ class RoomSimulationServiceTest {
 
         assertThat(service.streamingStates().get("ABC123").rhythm()).isEqualTo(RhythmType.SINUS);
         verify(messaging).convertAndSend("/topic/rooms/ABC123/rhythm", RhythmInfo.from(RhythmType.SINUS));
+    }
+
+    @Test
+    void activePacingCapturesLowHeartRateRestoresOnDisableAndResetsOnShockAndRestart() {
+        VitalsSnapshot bradycardia = new VitalsSnapshot(35, 94, 14, 36, 1.0, 95, 58, 36.4);
+        Room pacedRoom = room("PACE01", scenario(ScenarioStatus.PUBLISHED, bradycardia));
+        when(rooms.findByCode("PACE01")).thenReturn(Optional.of(pacedRoom));
+        UUID learner = UUID.randomUUID();
+        when(participants.existsByRoomIdAndUserId(pacedRoom.getId(), learner)).thenReturn(true);
+
+        // READY-simulatie weigert pacing en geeft null terug bij getPacing
+        assertThat(service.getPacing("PACE01", learner)).isNull();
+        assertThatThrownBy(() -> service.updatePacing("PACE01", learner, new PacingState(true, 70, 60)))
+                .isInstanceOf(IllegalStateException.class);
+
+        service.control("PACE01", owner, START);
+        service.control("ABC123", owner, START);
+
+        // Onder capture-drempel (30 mA): nog geen capture, effectieve HR blijft 35
+        var noCapture = service.updatePacing("PACE01", learner, new PacingState(true, 70, 30));
+        assertThat(noCapture).isEqualTo(new PacingStatusResponse(true, 70, 30, false, 35.0));
+        assertThat(service.getVitals("PACE01", learner).heartRate()).isEqualTo(35.0);
+        assertThat(service.streamingStates().get("PACE01").pacedCapture()).isFalse();
+
+        // Vanaf capture-drempel (60 mA): capture op 70 bpm, geïsoleerd van andere room
+        clearInvocations(messaging);
+        var captured = service.updatePacing("PACE01", learner, new PacingState(true, 70, 60));
+        assertThat(captured).isEqualTo(new PacingStatusResponse(true, 70, 60, true, 70.0));
+        assertThat(service.getVitals("PACE01", learner).heartRate()).isEqualTo(70.0);
+        assertThat(service.streamingStates().get("PACE01").pacedCapture()).isTrue();
+        assertThat(service.streamingStates().get("PACE01").vitals().heartRate()).isEqualTo(70.0);
+        verify(messaging).convertAndSend("/topic/rooms/PACE01/vitals", VitalsResponse.from(bradycardia.withHeartRate(70.0)));
+        verify(messaging).convertAndSend("/topic/rooms/PACE01/pacing", captured);
+        verify(messaging, never()).convertAndSend(eq("/topic/rooms/ABC123/pacing"), any(Object.class));
+
+        // Pacing uitzetten herstelt direct de onderliggende hartslag (35 bpm)
+        var disabled = service.updatePacing("PACE01", learner, new PacingState(false, 70, 60));
+        assertThat(disabled).isEqualTo(new PacingStatusResponse(false, 70, 60, false, 35.0));
+        assertThat(service.getVitals("PACE01", learner).heartRate()).isEqualTo(35.0);
+
+        // Schok tijdens actieve pacing schakelt pacing uit en bewaart echte onderliggende HR (35, niet 70)
+        service.updatePacing("PACE01", learner, new PacingState(true, 70, 60));
+        var shock = service.startShockFlatline("PACE01", learner);
+        assertThat(shock.preShockHeartRate()).isEqualTo(35.0);
+        assertThat(service.getPacing("PACE01", learner).active()).isFalse();
+
+        // Restart zet actieve pacing ook automatisch uit
+        service.finishShockRecovery("PACE01", shock.shockSequence(), shock.preShockHeartRate());
+        service.updatePacing("PACE01", learner, new PacingState(true, 80, 70));
+        service.control("PACE01", owner, RESTART);
+        assertThat(service.getPacing("PACE01", learner)).isEqualTo(new PacingStatusResponse(false, 70, 0, false, 35.0));
     }
 
     private Room room(String code, Scenario scenario) {

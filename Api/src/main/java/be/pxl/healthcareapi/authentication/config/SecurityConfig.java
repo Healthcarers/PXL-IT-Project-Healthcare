@@ -69,7 +69,7 @@ public class SecurityConfig {
 
                         .requestMatchers("/api/rooms/*/simulation", "/api/rooms/*/simulation/**")
                         .hasRole("LECTOR")
-                        .requestMatchers("/api/rooms/*/vitals", "/api/rooms/*/rhythm")
+                        .requestMatchers("/api/rooms/*/vitals", "/api/rooms/*/rhythm", "/api/rooms/*/pacing")
                         .hasAnyRole("LECTOR", "CURSIST")
 
                         // Roomgegevens bekijken
@@ -77,6 +77,9 @@ public class SecurityConfig {
                         .permitAll()
 
                         .requestMatchers(HttpMethod.POST, "/api/defibrillator/shock")
+                        .hasRole("CURSIST")
+
+                        .requestMatchers(HttpMethod.PUT, "/api/defibrillator/pacing")
                         .hasRole("CURSIST")
 
                         .requestMatchers("/api/scenarios", "/api/scenarios/**")

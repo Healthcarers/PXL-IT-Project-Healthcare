@@ -2,6 +2,7 @@ package be.pxl.healthcareapi.vitals.services;
 
 import be.pxl.healthcareapi.vitals.domein.VitalsSnapshot;
 import be.pxl.healthcareapi.vitals.domein.rhythm.BeatTimeline;
+import be.pxl.healthcareapi.vitals.domein.rhythm.PacingState;
 import be.pxl.healthcareapi.vitals.domein.rhythm.RhythmType;
 import be.pxl.healthcareapi.vitals.domein.waveforms.WaveformSource;
 import be.pxl.healthcareapi.vitals.repository.VitalsRepository;
@@ -67,9 +68,15 @@ public class WaveformStreamService {
 
     @Scheduled(fixedRate = TICK_MS)
     public void publishTick() {
-        VitalsSnapshot vitals = vitalsRepository.current();
+        VitalsSnapshot globalIntrinsic = vitalsRepository.current();
+        PacingState globalPacing = vitalsRepository.pacing() != null ? vitalsRepository.pacing() : PacingState.OFF;
+        boolean globalCaptured = globalPacing.hasCapture(globalIntrinsic.heartRate());
+        VitalsSnapshot globalVitals = globalCaptured
+                ? globalIntrinsic.withHeartRate(globalPacing.ratePpm())
+                : globalIntrinsic;
         double elapsedSec = (nanoClock.getAsLong() - startNanos) / 1e9;
-        publisher.publish(streams, vitals, RhythmType.SINUS, globalBeats, elapsedSec, "/topic/waveform/");
+        publisher.publish(streams, globalVitals, RhythmType.SINUS, globalPacing, globalCaptured,
+                globalBeats, elapsedSec, "/topic/waveform/");
 
         var roomStates = simulations.streamingStates();
         roomStreams.keySet().retainAll(roomStates.keySet());
@@ -84,7 +91,8 @@ public class WaveformStreamService {
                 roomBeats.startAt(elapsedSec * 1000.0);
                 return new RoomStream(channels, roomBeats);
             });
-            publisher.publish(roomStream.channels(), state.vitals(), state.rhythm(), roomStream.beats(),
+            publisher.publish(roomStream.channels(), state.vitals(), state.rhythm(),
+                    state.pacing(), state.pacedCapture(), roomStream.beats(),
                     elapsedSec, "/topic/rooms/" + code + "/waveform/");
         });
     }

@@ -50,7 +50,7 @@ public class IbpSource implements BeatDrivenSource {
 
         double wave = 0;
         for (Beat b : beats.beats()) {
-            double rOffset = EcgSource.rOffsetMs(b.rrMs());
+            double rOffset = EcgSource.rOffsetMs(b);
             double pulseRr = Math.min(b.rrMs(), MAX_PULSE_RR_MS);
             double p = (tMs - (b.onsetMs() + rOffset)) / pulseRr;
             if (p > MIN_PHASE && p < MAX_PHASE) {

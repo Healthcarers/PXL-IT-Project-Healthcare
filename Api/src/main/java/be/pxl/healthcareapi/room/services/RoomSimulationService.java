@@ -1,10 +1,12 @@
 package be.pxl.healthcareapi.room.services;
 
+import be.pxl.healthcareapi.defibrillator.dto.PacingStatusResponse;
 import be.pxl.healthcareapi.room.domein.Room;
 import be.pxl.healthcareapi.room.domein.RoomStatus;
 import be.pxl.healthcareapi.scenario.domein.ScenarioStatus;
 import be.pxl.healthcareapi.vitals.domein.VitalsSnapshot;
 import be.pxl.healthcareapi.vitals.domein.rhythm.HeartRateRange;
+import be.pxl.healthcareapi.vitals.domein.rhythm.PacingState;
 import be.pxl.healthcareapi.vitals.domein.rhythm.RhythmType;
 import be.pxl.healthcareapi.vitals.dto.RhythmInfo;
 import be.pxl.healthcareapi.room.dto.RoomScenarioResponse;
@@ -41,7 +43,11 @@ public class RoomSimulationService implements RoomSimulationOperations {
     public enum Action { START, PAUSE, RESTART }
     public record State(RoomScenarioResponse scenario, Status status, long elapsedMillis,
                         VitalsResponse vitals, RhythmInfo rhythm) {}
-    public record StreamState(VitalsSnapshot vitals, RhythmType rhythm) {}
+    public record StreamState(VitalsSnapshot vitals, RhythmType rhythm, PacingState pacing, boolean pacedCapture) {
+        public StreamState(VitalsSnapshot vitals, RhythmType rhythm) {
+            this(vitals, rhythm, PacingState.OFF, false);
+        }
+    }
     public record ShockFlatlineResult(String roomCode, long shockSequence, VitalsSnapshot flatline, double preShockHeartRate) {}
 
     private static final Logger log = LoggerFactory.getLogger(RoomSimulationService.class);
@@ -92,6 +98,38 @@ public class RoomSimulationService implements RoomSimulationOperations {
         RoomSimulationSession session = session(room);
         synchronized (session) {
             return session.status == Status.READY ? null : RhythmInfo.from(session.rhythm);
+        }
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public PacingStatusResponse getPacing(String code, UUID userId) {
+        Room room = startedRoom(code);
+        requireMember(room, userId);
+        RoomSimulationSession session = session(room);
+        synchronized (session) {
+            return session.status == Status.READY
+                    ? null
+                    : PacingStatusResponse.from(session.pacing, session.vitals.heartRate());
+        }
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public PacingStatusResponse updatePacing(String code, UUID userId, PacingState pacing) {
+        if (pacing == null) {
+            throw new IllegalArgumentException("Pacing-instellingen zijn verplicht");
+        }
+        Room room = startedRoom(code);
+        requireMember(room, userId);
+        RoomSimulationSession session = session(room);
+        synchronized (session) {
+            if (session.status == Status.READY) {
+                throw new IllegalStateException("Start eerst het scenario voordat je actieve hartstimulatie gebruikt.");
+            }
+            session.pacing = pacing;
+            publish(room.getCode(), session);
+            return PacingStatusResponse.from(session.pacing, session.vitals.heartRate());
         }
     }
 
@@ -248,7 +286,11 @@ public class RoomSimulationService implements RoomSimulationOperations {
         sessions.forEach((code, session) -> {
             synchronized (session) {
                 if (session.status != Status.READY) {
-                    visible.put(code, new StreamState(session.vitals, session.rhythm));
+                    visible.put(code, new StreamState(
+                            session.effectiveVitals(),
+                            session.rhythm,
+                            session.pacing,
+                            session.isPacingCaptured()));
                 }
             }
         });
@@ -355,10 +397,17 @@ public class RoomSimulationService implements RoomSimulationOperations {
                     return;
                 }
                 VitalsSnapshot before = session.vitals;
+                VitalsSnapshot beforeEffective = session.effectiveVitals();
+                boolean beforeCapturing = session.isPacingCaptured();
                 VitalsSnapshot after = VitalsRampService.step(before, session.targetVitals);
                 if (!after.equals(before)) {
                     session.vitals = after;
-                    publishVitals(code, session);
+                    if (!session.effectiveVitals().equals(beforeEffective)) {
+                        publishVitals(code, session);
+                    }
+                    if (session.isPacingCaptured() != beforeCapturing) {
+                        publishPacing(code, session);
+                    }
                 }
             }
         });
@@ -368,6 +417,7 @@ public class RoomSimulationService implements RoomSimulationOperations {
         session.vitals = session.initial;
         session.targetVitals = session.initial;
         session.rhythm = session.initialRhythm;
+        session.pacing = PacingState.OFF;
         session.elapsed = 0;
         session.shockSequence++;
         session.pendingShockRecoveryHeartRate = null;
@@ -383,6 +433,7 @@ public class RoomSimulationService implements RoomSimulationOperations {
             if (session.status == Status.READY) {
                 throw new IllegalStateException("Start eerst het scenario voordat je een schok toedient.");
             }
+            session.pacing = PacingState.OFF;
             session.shockSequence++;
             VitalsSnapshot current = session.vitals;
             double preShockHeartRate = session.pendingShockRecoveryHeartRate != null
@@ -424,7 +475,7 @@ public class RoomSimulationService implements RoomSimulationOperations {
         try {
             Object update = session.status == Status.READY
                     ? Map.of("available", false)
-                    : VitalsResponse.from(session.vitals);
+                    : VitalsResponse.from(session.effectiveVitals());
             messaging.convertAndSend("/topic/rooms/" + code + "/vitals", update);
         } catch (MessagingException exception) {
             log.warn("Kon de vitale waarden voor room {} niet versturen.", code, exception);
@@ -442,6 +493,17 @@ public class RoomSimulationService implements RoomSimulationOperations {
         }
     }
 
+    private void publishPacing(String code, RoomSimulationSession session) {
+        try {
+            Object update = session.status == Status.READY
+                    ? Map.of("available", false)
+                    : PacingStatusResponse.from(session.pacing, session.vitals.heartRate());
+            messaging.convertAndSend("/topic/rooms/" + code + "/pacing", update);
+        } catch (MessagingException exception) {
+            log.warn("Kon de pacing-status voor room {} niet versturen.", code, exception);
+        }
+    }
+
     private void publishSimulationChanged(String code) {
         try {
             messaging.convertAndSend("/topic/rooms/" + code + "/simulation-changed", Boolean.TRUE);
@@ -453,6 +515,7 @@ public class RoomSimulationService implements RoomSimulationOperations {
     private void publish(String code, RoomSimulationSession session) {
         publishVitals(code, session);
         publishRhythm(code, session);
+        publishPacing(code, session);
         publishSimulationChanged(code);
     }
 

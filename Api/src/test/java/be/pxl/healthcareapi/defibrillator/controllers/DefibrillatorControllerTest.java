@@ -2,6 +2,7 @@ package be.pxl.healthcareapi.defibrillator.controllers;
 
 import be.pxl.healthcareapi.authentication.config.SecurityConfig;
 import be.pxl.healthcareapi.defibrillator.controllers.DefibrillatorController;
+import be.pxl.healthcareapi.defibrillator.dto.PacingStatusResponse;
 import be.pxl.healthcareapi.vitals.domein.VitalsSnapshot;
 import be.pxl.healthcareapi.exception.NotFoundException;
 import be.pxl.healthcareapi.defibrillator.services.DefibrillatorService;
@@ -25,6 +26,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -134,5 +136,67 @@ class DefibrillatorControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"energyJoules\":150,\"roomCode\":\"MISS01\"}"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void pacingRequiresAuthenticationAndCursistRole() throws Exception {
+        var lectorJwt = jwt().jwt(token -> token.subject(userId.toString()))
+                .authorities(new SimpleGrantedAuthority("ROLE_LECTOR"));
+        String body = "{\"active\":true,\"ratePpm\":70,\"currentMa\":60,\"roomCode\":\"ABC123\"}";
+
+        mockMvc.perform(put("/api/defibrillator/pacing")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(put("/api/defibrillator/pacing")
+                        .with(lectorJwt)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(defibrillatorService);
+    }
+
+    @Test
+    void pacingRejectsCurrentOutsideZeroToHundredAndInvalidRate() throws Exception {
+        for (String invalid : new String[]{
+                "{\"active\":true,\"ratePpm\":70,\"currentMa\":-1}",
+                "{\"active\":true,\"ratePpm\":70,\"currentMa\":101}",
+                "{\"active\":true,\"ratePpm\":25,\"currentMa\":50}",
+                "{\"active\":true,\"ratePpm\":185,\"currentMa\":50}",
+                "{\"active\":null,\"ratePpm\":70,\"currentMa\":50}"
+        }) {
+            mockMvc.perform(put("/api/defibrillator/pacing")
+                            .with(cursistJwt())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(invalid))
+                    .andExpect(status().isBadRequest());
+        }
+
+        verifyNoInteractions(defibrillatorService);
+    }
+
+    @Test
+    void pacingDelegatesValidRequestAndReturnsStatus() throws Exception {
+        when(defibrillatorService.updatePacing(
+                argThat(req -> req != null
+                        && Boolean.TRUE.equals(req.active())
+                        && Integer.valueOf(70).equals(req.ratePpm())
+                        && Integer.valueOf(60).equals(req.currentMa())
+                        && "ABC123".equals(req.roomCode())),
+                eq(userId)
+        )).thenReturn(new PacingStatusResponse(true, 70, 60, true, 70.0));
+
+        mockMvc.perform(put("/api/defibrillator/pacing")
+                        .with(cursistJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"active\":true,\"ratePpm\":70,\"currentMa\":60,\"roomCode\":\"ABC123\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.active").value(true))
+                .andExpect(jsonPath("$.ratePpm").value(70))
+                .andExpect(jsonPath("$.currentMa").value(60))
+                .andExpect(jsonPath("$.capturing").value(true))
+                .andExpect(jsonPath("$.effectiveHeartRate").value(70.0));
     }
 }

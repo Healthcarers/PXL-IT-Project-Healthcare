@@ -319,4 +319,66 @@ describe("defibStore", () => {
     expect(store.chargedEnergy).toBeNull();
     expect(store.shockError).toBe("Time-out tijdens schok");
   });
+
+  it("clamps pacing current strictly to 0..100 mA and rate to 30..180 ppm", async () => {
+    const store = useDefibStore();
+    const pacingSpy = vi.spyOn(defibrillatorService, "updatePacing");
+
+    await store.setPacingCurrent(-25);
+    expect(store.pacingCurrentMa).toBe(0);
+    await store.setPacingCurrent(140);
+    expect(store.pacingCurrentMa).toBe(100);
+    await store.setPacingCurrent(Number.NaN);
+    expect(store.pacingCurrentMa).toBe(0);
+
+    await store.setPacingRate(10);
+    expect(store.pacingRatePpm).toBe(30);
+    await store.setPacingRate(250);
+    expect(store.pacingRatePpm).toBe(180);
+
+    // Aanpassingen terwijl pacing uit staat sturen nog geen API-call
+    expect(pacingSpy).not.toHaveBeenCalled();
+  });
+
+  it("starts pacing, pushes live adjustments while active, and stops cleanly", async () => {
+    const updateSpy = vi
+      .spyOn(defibrillatorService, "updatePacing")
+      .mockResolvedValueOnce({
+        active: true,
+        ratePpm: 70,
+        currentMa: 30,
+        capturing: false,
+        effectiveHeartRate: 35,
+      })
+      .mockResolvedValueOnce({
+        active: true,
+        ratePpm: 70,
+        currentMa: 55,
+        capturing: true,
+        effectiveHeartRate: 70,
+      })
+      .mockResolvedValueOnce({
+        active: false,
+        ratePpm: 70,
+        currentMa: 55,
+        capturing: false,
+        effectiveHeartRate: 35,
+      });
+
+    const store = useDefibStore();
+    await store.setPacingCurrent(30, "RM01");
+    expect(await store.startPacing("RM01")).toBe(true);
+    expect(store.pacingActive).toBe(true);
+    expect(store.pacingCapturing).toBe(false);
+
+    // Live aanpassing tijdens actieve pacing stuurt direct PUT naar backend
+    expect(await store.setPacingCurrent(55, "RM01")).toBe(true);
+    expect(store.pacingCapturing).toBe(true);
+    expect(store.pacingEffectiveHeartRate).toBe(70);
+
+    expect(await store.stopPacing("RM01")).toBe(true);
+    expect(store.pacingActive).toBe(false);
+    expect(store.pacingCapturing).toBe(false);
+    expect(updateSpy).toHaveBeenCalledTimes(3);
+  });
 });

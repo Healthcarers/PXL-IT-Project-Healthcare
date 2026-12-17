@@ -1,5 +1,6 @@
 package be.pxl.healthcareapi.room.controller;
 
+import be.pxl.healthcareapi.defibrillator.dto.PacingStatusResponse;
 import be.pxl.healthcareapi.vitals.dto.RhythmInfo;
 import be.pxl.healthcareapi.vitals.dto.RhythmRequest;
 import be.pxl.healthcareapi.vitals.dto.VitalsResponse;
@@ -38,6 +39,13 @@ public class RoomSimulationController {
                                              @AuthenticationPrincipal Jwt jwt) {
         RhythmInfo rhythm = simulations.getRhythm(code, userId(jwt));
         return rhythm == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(rhythm);
+    }
+
+    @GetMapping("/pacing")
+    public ResponseEntity<PacingStatusResponse> pacing(@PathVariable String code,
+                                                       @AuthenticationPrincipal Jwt jwt) {
+        PacingStatusResponse pacing = simulations.getPacing(code, userId(jwt));
+        return pacing == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(pacing);
     }
 
     @GetMapping("/simulation")

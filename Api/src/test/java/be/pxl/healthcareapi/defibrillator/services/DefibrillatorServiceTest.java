@@ -1,7 +1,10 @@
 package be.pxl.healthcareapi.defibrillator.services;
 
-import be.pxl.healthcareapi.vitals.domein.VitalsSnapshot;
+import be.pxl.healthcareapi.defibrillator.dto.DefibrillatorPacingRequest;
 import be.pxl.healthcareapi.defibrillator.dto.DefibrillatorShockRequest;
+import be.pxl.healthcareapi.defibrillator.dto.PacingStatusResponse;
+import be.pxl.healthcareapi.vitals.domein.VitalsSnapshot;
+import be.pxl.healthcareapi.vitals.domein.rhythm.PacingState;
 import be.pxl.healthcareapi.vitals.dto.VitalsResponse;
 import be.pxl.healthcareapi.exception.NotFoundException;
 import be.pxl.healthcareapi.vitals.repository.VitalsRepository;
@@ -276,5 +279,36 @@ class DefibrillatorServiceTest {
                 .isInstanceOf(NotFoundException.class);
 
         verifyNoInteractions(scheduler, vitalsRampService, messaging);
+    }
+
+    @Test
+    void updatePacingDelegatesToRoomSimulationWhenRoomCodeIsProvided() {
+        PacingStatusResponse expected = new PacingStatusResponse(true, 75, 60, true, 75.0);
+        when(roomSimulationService.updatePacing("ABC123", userId, new PacingState(true, 75, 60)))
+                .thenReturn(expected);
+
+        PacingStatusResponse actual = createService()
+                .updatePacing(new DefibrillatorPacingRequest(true, 75, 60, " ABC123 "), userId);
+
+        assertThat(actual).isEqualTo(expected);
+        verify(roomSimulationService).updatePacing("ABC123", userId, new PacingState(true, 75, 60));
+        verifyNoInteractions(vitalsRampService, messaging);
+    }
+
+    @Test
+    void updateGlobalPacingBroadcastsEffectiveVitalsAndPacingStatus() {
+        VitalsRepository realRepo = new VitalsRepository();
+        VitalsSnapshot bradycardia = new VitalsSnapshot(35, 96, 14, 38, 1.0, 100, 60, 36.5);
+        realRepo.update(ignored -> bradycardia);
+        VitalsRampService realRamp = new VitalsRampService(realRepo, messaging);
+        realRamp.setTarget(bradycardia);
+
+        DefibrillatorService service = createService(realRamp);
+        PacingStatusResponse response = service.updatePacing(
+                new DefibrillatorPacingRequest(true, 70, 60, null), userId);
+
+        assertThat(response).isEqualTo(new PacingStatusResponse(true, 70, 60, true, 70.0));
+        verify(messaging).convertAndSend("/topic/vitals", VitalsResponse.from(bradycardia.withHeartRate(70.0)));
+        verify(messaging).convertAndSend("/topic/pacing", response);
     }
 }

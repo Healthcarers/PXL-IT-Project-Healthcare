@@ -1,6 +1,8 @@
 package be.pxl.healthcareapi.vitals.services;
 
+import be.pxl.healthcareapi.defibrillator.dto.PacingStatusResponse;
 import be.pxl.healthcareapi.vitals.domein.VitalsSnapshot;
+import be.pxl.healthcareapi.vitals.domein.rhythm.PacingState;
 import be.pxl.healthcareapi.vitals.dto.VitalsResponse;
 import be.pxl.healthcareapi.vitals.repository.VitalsRepository;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -52,6 +54,7 @@ public class VitalsRampService {
     }
 
     public synchronized ShockResult startShockFlatline() {
+        repository.setPacing(PacingState.OFF);
         VitalsSnapshot current = repository.current();
         double previousHeartRate = (pendingShockGeneration != null
                 && pendingShockGeneration == heartRateGeneration
@@ -89,14 +92,42 @@ public class VitalsRampService {
         return next;
     }
 
+    public synchronized PacingStatusResponse updatePacing(PacingState next) {
+        PacingState saved = repository.setPacing(next);
+        VitalsSnapshot current = repository.current();
+        double intrinsicHr = current != null ? current.heartRate() : VitalsSnapshot.defaults().heartRate();
+        return PacingStatusResponse.from(saved, intrinsicHr);
+    }
+
+    public synchronized VitalsSnapshot effectiveCurrent() {
+        VitalsSnapshot current = repository.current();
+        if (current == null) {
+            return VitalsSnapshot.defaults();
+        }
+        PacingState pacing = repository.pacing();
+        if (pacing != null && pacing.hasCapture(current.heartRate())) {
+            return current.withHeartRate(pacing.ratePpm());
+        }
+        return current;
+    }
+
     @Scheduled(fixedRate = 100)
     public synchronized void tick() {
         VitalsSnapshot goal = target.get();
         VitalsSnapshot before = repository.current();
+        PacingState pacing = repository.pacing() != null ? repository.pacing() : PacingState.OFF;
+        VitalsSnapshot beforeEffective = pacing.hasCapture(before.heartRate())
+                ? before.withHeartRate(pacing.ratePpm())
+                : before;
 
         VitalsSnapshot after = repository.update(current -> step(current, goal));
         if (!after.equals(before)) {
-            messaging.convertAndSend(VITALS_TOPIC, VitalsResponse.from(after));
+            VitalsSnapshot afterEffective = pacing.hasCapture(after.heartRate())
+                    ? after.withHeartRate(pacing.ratePpm())
+                    : after;
+            if (!afterEffective.equals(beforeEffective)) {
+                messaging.convertAndSend(VITALS_TOPIC, VitalsResponse.from(afterEffective));
+            }
         }
     }
 

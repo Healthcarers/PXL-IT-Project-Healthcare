@@ -2,6 +2,7 @@ package be.pxl.healthcareapi.vitals.services;
 
 import be.pxl.healthcareapi.vitals.domein.VitalsSnapshot;
 import be.pxl.healthcareapi.vitals.domein.rhythm.BeatTimeline;
+import be.pxl.healthcareapi.vitals.domein.rhythm.PacingState;
 import be.pxl.healthcareapi.vitals.domein.rhythm.RhythmType;
 import be.pxl.healthcareapi.vitals.domein.waveforms.BeatDrivenSource;
 import be.pxl.healthcareapi.vitals.domein.waveforms.WaveformSource;
@@ -26,11 +27,16 @@ final class WaveformStream {
     void startAt(long index) { nextIndex = index; }
 
     double nextSample(VitalsSnapshot vitals, RhythmType rhythm, BeatTimeline beats) {
+        return nextSample(vitals, rhythm, beats, PacingState.OFF, false);
+    }
+
+    double nextSample(VitalsSnapshot vitals, RhythmType rhythm, BeatTimeline beats,
+                      PacingState pacing, boolean pacedBeats) {
         double raw;
         if (source instanceof BeatDrivenSource driven) {
             double tMs = nextIndex * 1000.0 / source.sampleRate();
-            beats.extendTo(tMs, vitals.heartRate(), rhythm);
-            raw = driven.valueAt(tMs, vitals, rhythm, beats);
+            beats.extendTo(tMs, vitals.heartRate(), rhythm, pacedBeats);
+            raw = driven.valueAt(tMs, vitals, rhythm, beats, pacing);
         } else {
             double dtMs = 1000.0 / source.sampleRate();
             VitalsSnapshot effective = smoothRates(vitals, dtMs);

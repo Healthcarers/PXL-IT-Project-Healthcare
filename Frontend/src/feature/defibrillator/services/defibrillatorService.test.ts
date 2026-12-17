@@ -46,4 +46,38 @@ describe("defibrillatorService", () => {
       energyJoules: 200,
     });
   });
+
+  it("sends PUT /defibrillator/pacing with trimmed roomCode and reads room pacing state", async () => {
+    const status = {
+      active: true,
+      ratePpm: 70,
+      currentMa: 60,
+      capturing: true,
+      effectiveHeartRate: 70,
+    };
+    const putSpy = vi.spyOn(api, "put").mockResolvedValue({ data: status });
+    const getSpy = vi.spyOn(api, "get").mockResolvedValue({ status: 200, data: status });
+
+    const updated = await defibrillatorService.updatePacing({
+      active: true,
+      ratePpm: 70,
+      currentMa: 60,
+      roomCode: " ABC123 ",
+    });
+
+    expect(putSpy).toHaveBeenCalledWith("/defibrillator/pacing", {
+      active: true,
+      ratePpm: 70,
+      currentMa: 60,
+      roomCode: "ABC123",
+    });
+    expect(updated).toEqual(status);
+
+    const fetched = await defibrillatorService.getRoomPacing(" ABC123 ");
+    expect(getSpy).toHaveBeenCalledWith("/rooms/ABC123/pacing");
+    expect(fetched).toEqual(status);
+
+    getSpy.mockResolvedValueOnce({ status: 204, data: "" });
+    expect(await defibrillatorService.getRoomPacing("ABC123")).toBeNull();
+  });
 });

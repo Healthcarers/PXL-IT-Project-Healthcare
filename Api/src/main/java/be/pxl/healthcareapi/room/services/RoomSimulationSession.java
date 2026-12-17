@@ -3,6 +3,7 @@ package be.pxl.healthcareapi.room.services;
 import be.pxl.healthcareapi.room.dto.RoomScenarioResponse;
 import be.pxl.healthcareapi.vitals.dto.VitalsResponse;
 import be.pxl.healthcareapi.vitals.domein.VitalsSnapshot;
+import be.pxl.healthcareapi.vitals.domein.rhythm.PacingState;
 import be.pxl.healthcareapi.vitals.domein.rhythm.RhythmType;
 import be.pxl.healthcareapi.vitals.dto.RhythmInfo;
 
@@ -15,6 +16,7 @@ final class RoomSimulationSession {
     VitalsSnapshot targetVitals;
     RhythmType initialRhythm = RhythmType.SINUS;
     RhythmType rhythm = RhythmType.SINUS;
+    PacingState pacing = PacingState.OFF;
     RoomScenarioResponse pendingScenario;
     VitalsSnapshot pendingInitial;
     VitalsSnapshot pendingVitals;
@@ -38,9 +40,17 @@ final class RoomSimulationSession {
                 ? Math.max(0, clock.getAsLong() - startedAt) : 0);
     }
 
+    boolean isPacingCaptured() {
+        return pacing.hasCapture(vitals.heartRate());
+    }
+
+    VitalsSnapshot effectiveVitals() {
+        return isPacingCaptured() ? vitals.withHeartRate(pacing.ratePpm()) : vitals;
+    }
+
     synchronized RoomSimulationService.State state(LongSupplier clock) {
         return new RoomSimulationService.State(scenario, status, elapsedMillis(clock),
-                VitalsResponse.from(vitals), RhythmInfo.from(rhythm));
+                VitalsResponse.from(effectiveVitals()), RhythmInfo.from(rhythm));
     }
 
     synchronized RoomSimulationService.State lecturerState(LongSupplier clock) {
@@ -59,6 +69,7 @@ final class RoomSimulationSession {
         targetVitals = pendingVitals;
         initialRhythm = pendingInitialRhythm;
         rhythm = pendingRhythm;
+        pacing = PacingState.OFF;
         status = RoomSimulationService.Status.READY;
         elapsed = 0;
         shockSequence++;
