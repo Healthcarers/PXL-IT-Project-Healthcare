@@ -5,9 +5,9 @@ services:
     ports:
       - "5432:5432"
     environment: 
-      POSTGRES_USER: admin
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
-      POSTGRES_DB: PXL_Healthcare_DB
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: postgres
     volumes:
       - Healthcaredata:/var/lib/postgresql/data
 

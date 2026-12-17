@@ -84,7 +84,7 @@ public class RoomSimulationService implements RoomSimulationOperations {
         }
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
     @Override
     public RhythmInfo getRhythm(String code, UUID userId) {
         Room room = startedRoom(code);
@@ -129,7 +129,7 @@ public class RoomSimulationService implements RoomSimulationOperations {
         }
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
     @Override
     public State updateRhythm(String code, UUID userId, RhythmType type) {
         if (type == null) throw new IllegalArgumentException("Rhythm type is verplicht");
@@ -148,6 +148,7 @@ public class RoomSimulationService implements RoomSimulationOperations {
             session.vitals = session.vitals.withHeartRate(defaultBpm);
             session.targetVitals = session.targetVitals.withHeartRate(defaultBpm);
             session.shockSequence++;
+            session.pendingShockRecoveryHeartRate = null;
             if (session.status == Status.READY) {
                 session.initialRhythm = type;
                 session.initial = session.vitals;

@@ -85,7 +85,7 @@ public class VitalsRampService {
 
     public synchronized VitalsSnapshot updateTarget(UnaryOperator<VitalsSnapshot> change) {
         VitalsSnapshot next = change.apply(target.get());
-        target.set(next);
+        setTarget(next);
         return next;
     }
 

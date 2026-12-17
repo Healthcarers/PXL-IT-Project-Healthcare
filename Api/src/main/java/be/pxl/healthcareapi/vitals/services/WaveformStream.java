@@ -33,8 +33,8 @@ final class WaveformStream {
             raw = driven.valueAt(tMs, vitals, rhythm, beats);
         } else {
             double dtMs = 1000.0 / source.sampleRate();
-        VitalsSnapshot effective = smoothRates(vitals, dtMs);
-        double period = source.periodMs(effective);
+            VitalsSnapshot effective = smoothRates(vitals, dtMs);
+            double period = source.periodMs(effective);
             if (period <= 0) period = 1000.0;
             raw = source.valueAt(phase * period, effective);
             phase = (phase + dtMs / period) % 1.0;

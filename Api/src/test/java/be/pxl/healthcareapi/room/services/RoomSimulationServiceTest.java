@@ -271,7 +271,7 @@ class RoomSimulationServiceTest {
     @Test
     void rhythmIsScopedPerRoomSnapsHeartRateImmediatelyAndBroadcastsOnRoomTopic() {
         Room second = room("DEF456", scenario(ScenarioStatus.PUBLISHED, initial));
-        when(rooms.findForUpdate("DEF456")).thenReturn(Optional.of(second));
+        when(rooms.findByCode("DEF456")).thenReturn(Optional.of(second));
         UUID learner = UUID.randomUUID();
         when(participants.existsByRoomIdAndUserId(room.getId(), learner)).thenReturn(true);
 
@@ -359,7 +359,7 @@ class RoomSimulationServiceTest {
 
         var shock = service.startShockFlatline("ABC123", learner);
         clearInvocations(messaging);
-        service.finishShockRecovery("ABC123", shock.shockSequence(), VitalsSnapshot.defaults());
+        service.finishShockRecovery("ABC123", shock.shockSequence(), shock.preShockHeartRate());
 
         assertThat(service.streamingStates().get("ABC123").rhythm()).isEqualTo(RhythmType.SINUS);
         verify(messaging).convertAndSend("/topic/rooms/ABC123/rhythm", RhythmInfo.from(RhythmType.SINUS));
