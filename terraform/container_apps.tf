@@ -146,7 +146,7 @@ resource "azurerm_container_app" "api" {
 
       env {
         name  = "SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE"
-        value = "5"
+        value = "4"
       }
 
       env {
@@ -252,8 +252,8 @@ resource "azurerm_container_app" "web" {
     container {
       name   = "web"
       image  = local.effective_web_image
-      cpu    = 0.25
-      memory = "0.5Gi"
+      cpu    = 0.5
+      memory = "1Gi"
 
       env {
         name  = "API_UPSTREAM"
