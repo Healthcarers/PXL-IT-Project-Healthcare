@@ -144,10 +144,10 @@ onMounted(loadScenarios);
                   name: 'scenario-detail',
                   params: { scenarioId: scenario.id },
                 }"
-                :aria-label="`${scenario.status === 'DRAFT' ? 'Bewerk' : 'Bekijk'} scenario: ${scenario.name}`"
+                :aria-label="`Bewerk scenario: ${scenario.name}`"
                 class="rounded-lg border border-black bg-white px-4 py-2.5 text-center text-sm font-bold hover:bg-[#ece9e2]"
               >
-                {{ scenario.status === "DRAFT" ? "Bewerken" : "Bekijken" }}
+                Bewerken
               </RouterLink>
               <button
                 type="button"

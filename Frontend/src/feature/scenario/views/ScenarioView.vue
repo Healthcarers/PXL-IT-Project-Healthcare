@@ -79,12 +79,15 @@ async function save(event: SubmitEvent) {
   if (
     saving.value ||
     loading.value ||
-    loadError.value ||
-    savedScenario.value?.status === "PUBLISHED"
+    loadError.value
   )
     return;
   const status: ScenarioStatus =
-    event.submitter?.id === "save-draft" ? "DRAFT" : "PUBLISHED";
+    savedScenario.value?.status === "PUBLISHED"
+      ? "PUBLISHED"
+      : event.submitter?.id === "save-draft"
+        ? "DRAFT"
+        : "PUBLISHED";
   error.value = "";
   message.value = "";
   if (!name.value.trim() || !description.value.trim()) {
@@ -202,19 +205,17 @@ watch(
         <div>
           <h1 class="text-3xl font-extrabold tracking-tight">
             {{
-              savedScenario?.status === "PUBLISHED"
-                ? "Gepubliceerd scenario"
-                : scenarioId || savedScenario
-                  ? "Concept bewerken"
-                  : "Scenario toevoegen"
+              scenarioId
+                ? "Scenario bewerken"
+                : savedScenario?.status === "PUBLISHED"
+                  ? "Gepubliceerd scenario"
+                  : savedScenario
+                    ? "Concept bewerken"
+                    : "Scenario toevoegen"
             }}
           </h1>
           <p v-if="!loading && !loadError" class="mt-1 text-sm text-black/65">
-            {{
-              savedScenario?.status === "PUBLISHED"
-                ? "Een gepubliceerd scenario kan niet meer worden gewijzigd."
-                : "Velden met * zijn verplicht."
-            }}
+            Velden met * zijn verplicht.
           </p>
         </div>
         <RouterLink :to="{ name: 'scenarios' }" class="action"
@@ -232,7 +233,7 @@ watch(
       </p>
       <form v-else class="space-y-4" @submit.prevent="save">
         <fieldset
-          :disabled="saving || savedScenario?.status === 'PUBLISHED'"
+          :disabled="saving"
           class="grid min-w-0 items-start gap-4 lg:grid-cols-2"
         >
           <section aria-label="Scenariogegevens" class="card grid gap-3">
@@ -293,7 +294,6 @@ watch(
               >
                 <span class="min-w-0 wrap-anywhere">{{ item }}</span>
                 <button
-                  v-if="savedScenario?.status !== 'PUBLISHED'"
                   type="button"
                   class="shrink-0 rounded px-2 py-1 text-xl leading-none text-red-700 hover:bg-red-100"
                   :aria-label="`Verwijder feedbackitem ${index + 1}: ${item}`"
@@ -304,7 +304,6 @@ watch(
               </li>
             </ul>
             <div
-              v-if="savedScenario?.status !== 'PUBLISHED'"
               class="flex flex-wrap gap-2 sm:flex-nowrap"
             >
               <label for="new-feedback" class="sr-only"
@@ -331,14 +330,12 @@ watch(
           </section>
         </fieldset>
 
-        <div
-          v-if="savedScenario?.status !== 'PUBLISHED'"
-          class="flex flex-wrap gap-2"
-        >
+        <div class="flex flex-wrap gap-2">
           <RouterLink v-if="!saving" :to="{ name: 'scenarios' }" class="action"
             >Annuleren</RouterLink
           >
           <button
+            v-if="savedScenario?.status !== 'PUBLISHED'"
             id="save-draft"
             type="submit"
             class="action"
@@ -347,7 +344,13 @@ watch(
             Opslaan als concept
           </button>
           <button type="submit" class="action primary" :disabled="saving">
-            {{ saving ? "Bezig met opslaan…" : "Opslaan en publiceren" }}
+            {{
+              saving
+                ? "Bezig met opslaan…"
+                : savedScenario?.status === "PUBLISHED"
+                  ? "Wijzigingen opslaan"
+                  : "Opslaan en publiceren"
+            }}
           </button>
         </div>
         <p

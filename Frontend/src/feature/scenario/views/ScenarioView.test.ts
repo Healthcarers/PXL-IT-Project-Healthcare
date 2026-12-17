@@ -101,7 +101,7 @@ describe("ScenarioView", () => {
     );
   });
 
-  it("toont een gepubliceerd scenario zonder bewerk- of publicatieacties", async () => {
+  it("laat een gepubliceerd scenario bewerken zonder de publicatiestatus te wijzigen", async () => {
     vi.mocked(scenarioService.get).mockResolvedValue({
       ...draft,
       status: "PUBLISHED",
@@ -112,10 +112,10 @@ describe("ScenarioView", () => {
     });
     await flushPromises();
 
-    expect(wrapper.get("h1").text()).toBe("Gepubliceerd scenario");
+    expect(wrapper.get("h1").text()).toBe("Scenario bewerken");
     expect(wrapper.get<HTMLFieldSetElement>("fieldset").element.disabled).toBe(
-      true,
+      false,
     );
-    expect(wrapper.find('button[type="submit"]').exists()).toBe(false);
+    expect(wrapper.find('button[type="submit"]').exists()).toBe(true);
   });
 });

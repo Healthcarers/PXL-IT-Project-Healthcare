@@ -55,9 +55,9 @@ public class ScenarioService {
     }
 
     @Transactional
-    public ScenarioDto.Details updateDraft(UUID id, ScenarioDto.Create request) {
+    public ScenarioDto.Details update(UUID id, ScenarioDto.Create request) {
         Scenario scenario = findScenarioForUpdate(id);
-        scenario.updateDraft(request.name().strip(), request.description().strip(),
+        scenario.update(request.name().strip(), request.description().strip(),
                 VitalsService.initialSnapshot(request.initialVitals()), cleanFeedbackItems(request), request.status());
         return toDetails(scenario);
     }
