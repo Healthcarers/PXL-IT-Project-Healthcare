@@ -137,6 +137,11 @@ resource "azurerm_container_app" "api" {
         name  = "APPLICATIONINSIGHTS_INSTRUMENTATION_SPRING_SCHEDULING_ENABLED"
         value = "false"
       }
+  
+      env {
+        name  = "APP_COOKIE_SECURE"
+        value = "true"
+      }
 
       # Prevent SQL log flooding during load tests & stay under PostgreSQL B1ms connection limit
       env {

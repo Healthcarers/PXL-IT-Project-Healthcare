@@ -1,17 +1,23 @@
 package be.pxl.healthcareapi.authentication.services;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseCookie;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 
 @Service
-//TODO secure op true zetten voor prod.
 public class AuthCookieService {
+    private final boolean secureCookies;
+
+    public AuthCookieService(@Value("${app.cookie.secure:false}") boolean secureCookies) {
+        this.secureCookies = secureCookies;
+    }
+
     public ResponseCookie createAccessCookie(String accesToken) {
         return ResponseCookie.from("access_token", accesToken)
                 .httpOnly(true)
-                .secure(false)
+                .secure(secureCookies)
                 .sameSite("Lax")
                 .path("/")
                 .maxAge(Duration.ofMinutes(15))
@@ -21,7 +27,7 @@ public class AuthCookieService {
     public ResponseCookie createRefreshCookie(String refreshToken) {
         return ResponseCookie.from("refresh_token", refreshToken)
                 .httpOnly(true)
-                .secure(false)
+                .secure(secureCookies)
                 .sameSite("Lax")
                 .path("/api/auth")
                 .maxAge(Duration.ofDays(30))
