@@ -12,11 +12,13 @@ import be.pxl.healthcareapi.exception.BadRequestException;
 import be.pxl.healthcareapi.authentication.repository.PersonRepository;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.stereotype.Service;
 
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -31,9 +33,14 @@ public class AuthService {
     private final JwtDecoder jwtDecoder;
 
     public RegisterResponse registerUser(RegisterRequest request) {
+        String email = normalizeEmail(request.email());
+        if (personRepo.existsByEmailIgnoreCase(email)) {
+            throw new DataIntegrityViolationException("Email is already registered");
+        }
+
         String hashedPassword = passwordEncoder.encode(request.password());
 
-        Person user = new Person(request.firstname(), request.lastname(), request.email(), hashedPassword);
+        Person user = new Person(request.firstname(), request.lastname(), email, hashedPassword);
         user.setRole(Role.CURSIST);
 
         personRepo.save(user);
@@ -42,7 +49,7 @@ public class AuthService {
     }
 
     public TokenPair login(LoginRequest loginRequest) {
-        Optional<Person> personOptional = personRepo.getPersonByEmail(loginRequest.email());
+        Optional<Person> personOptional = personRepo.getPersonByEmailIgnoreCase(normalizeEmail(loginRequest.email()));
         if (personOptional.isEmpty()) {
             throw new BadRequestException("Login gegevens zijn niet correct");
         }
@@ -98,5 +105,9 @@ public class AuthService {
                 person.getLastname(),
                 person.getRole()
         );
+    }
+
+    private static String normalizeEmail(String email) {
+        return email == null ? null : email.strip().toLowerCase(Locale.ROOT);
     }
 }

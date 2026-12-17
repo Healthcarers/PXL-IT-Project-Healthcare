@@ -8,7 +8,9 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface PersonRepository extends JpaRepository<Person, UUID> {
-    Optional<Person> getPersonByEmail(String email);
+    Optional<Person> getPersonByEmailIgnoreCase(String email);
+
+    boolean existsByEmailIgnoreCase(String email);
 
     Optional<Person> getPersonById(UUID id);
 
