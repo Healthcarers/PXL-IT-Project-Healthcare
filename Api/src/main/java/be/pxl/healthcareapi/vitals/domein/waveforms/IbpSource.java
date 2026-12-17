@@ -20,6 +20,7 @@ public class IbpSource implements BeatDrivenSource {
 
     private static final double MIN_PHASE = -0.35;
     private static final double MAX_PHASE = 1.15;
+    private static final double MAX_PULSE_RR_MS = 2250.0;
 
     // Systolic upstroke and decay, as fractions of the beat's RR interval after R-peak
     private static final double SYS_CENTER = 0.15;
@@ -49,8 +50,9 @@ public class IbpSource implements BeatDrivenSource {
 
         double wave = 0;
         for (Beat b : beats.beats()) {
-            double rOffset = 160.0 * Math.sqrt(b.rrMs() / 1000.0);
-            double p = (tMs - (b.onsetMs() + rOffset)) / b.rrMs();
+            double rOffset = EcgSource.rOffsetMs(b.rrMs());
+            double pulseRr = Math.min(b.rrMs(), MAX_PULSE_RR_MS);
+            double p = (tMs - (b.onsetMs() + rOffset)) / pulseRr;
             if (p > MIN_PHASE && p < MAX_PHASE) {
                 wave += beatWave(p);
             }

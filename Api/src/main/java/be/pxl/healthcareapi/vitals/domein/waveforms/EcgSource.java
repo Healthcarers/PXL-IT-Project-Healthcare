@@ -11,6 +11,15 @@ public class EcgSource implements BeatDrivenSource {
 
     private static final double PRE_ONSET_MS = 150;   // P wave starts before the onset
     private static final double POST_ONSET_MS = 900;  // T wave tail ends before this
+    static final double MAX_TIME_SCALE = 1.5;         // PR/QT plateau below ~27 bpm
+
+    public static double rOffsetMs(double rrMs) {
+        return 160.0 * timeScale(rrMs);
+    }
+
+    private static double timeScale(double rrMs) {
+        return Math.min(Math.sqrt(rrMs / 1000.0), MAX_TIME_SCALE);
+    }
 
     @Override public String channel() { return "ecg"; }
     @Override public int sampleRate() { return 250; }
@@ -39,7 +48,7 @@ public class EcgSource implements BeatDrivenSource {
 
     /** Morphology for one sinus beat. Waves are placed relative to R and scaled by the beat's RR. */
     private static double beat(double dt, double rrMs) {
-        double k = Math.sqrt(rrMs / 1000.0);
+        double k = timeScale(rrMs);
         double r = 160 * k;
 
         double p = gaussian(dt, 0, Math.max(12, 25 * k), 0.15);

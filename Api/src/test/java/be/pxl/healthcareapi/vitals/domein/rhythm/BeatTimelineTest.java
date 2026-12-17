@@ -50,4 +50,32 @@ class BeatTimelineTest {
         assertThat(t.beats().getFirst().onsetMs()).isEqualTo(60_000.0);
         assertThat(t.beats()).hasSizeLessThanOrEqualTo(2);
     }
+
+    @Test
+    void increasingHeartRateAfterVeryLowBpmResumesWithoutLongFlatline() {
+        BeatTimeline t = new BeatTimeline(5, 0);
+        t.extendTo(0, 1); // rr = 60_000 ms -> nextOnsetMs jumps to 60_000
+        assertThat(t.beats()).hasSize(1);
+
+        // Two seconds later, lecturer raises HR to 75 bpm (rr = 800 ms)
+        t.extendTo(2_000, 75);
+        t.extendTo(4_000, 75);
+
+        var resumed = t.beats().stream().filter(b -> b.onsetMs() > 0).toList();
+        assertThat(resumed).hasSizeGreaterThanOrEqualTo(3);
+        assertThat(resumed.getFirst().onsetMs()).isCloseTo(2_000 + BeatTimeline.LOOKAHEAD_MS, within(1e-6));
+        assertThat(resumed.get(1).onsetMs() - resumed.get(0).onsetMs()).isCloseTo(800.0, within(1e-6));
+    }
+
+    @Test
+    void increasingHeartRateShortlyAfterBeatPullsNextOnsetBackToNewInterval() {
+        BeatTimeline t = new BeatTimeline(6, 0);
+        t.extendTo(0, 5); // rr = 12_000 ms -> nextOnsetMs jumps to 12_000
+
+        t.extendTo(200, 75); // rr = 800 ms -> nextOnsetMs pulled back to 800
+        t.extendTo(1_000, 75);
+
+        assertThat(t.beats()).hasSizeGreaterThanOrEqualTo(2);
+        assertThat(t.beats().get(1).onsetMs()).isCloseTo(800.0, within(1e-6));
+    }
 }

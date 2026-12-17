@@ -168,4 +168,19 @@ class IbpSourceTest {
 
         assertThat(ibpPeakTime).isGreaterThan(ecgPeakTime);
     }
+
+    @Test
+    void veryLowHeartRateProducesCompletePulseWithoutCutoff() {
+        VitalsSnapshot snap = withBp(1, 120, 80);
+        BeatTimeline beats = new BeatTimeline(1, 0);
+        beats.extendTo(4_000, 1, RhythmType.SINUS);
+
+        double max = Double.NEGATIVE_INFINITY;
+        for (double t = 0; t < 3_000; t += 4) {
+            max = Math.max(max, src.valueAt(t, snap, RhythmType.SINUS, beats));
+        }
+
+        assertThat(max).isCloseTo(120, within(0.5));
+        assertThat(src.valueAt(3_500, snap, RhythmType.SINUS, beats)).isCloseTo(80, within(0.5));
+    }
 }

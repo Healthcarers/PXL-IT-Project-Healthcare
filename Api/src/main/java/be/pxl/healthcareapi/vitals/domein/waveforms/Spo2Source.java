@@ -12,6 +12,7 @@ public class Spo2Source implements BeatDrivenSource {
     private static final double PULSE_TRANSIT_MS = 80.0;
     private static final double MIN_PHASE = -0.35;
     private static final double MAX_PHASE = 1.15;
+    private static final double MAX_PULSE_RR_MS = 2250.0;
 
     // Systolic peak, as a fraction of the beat's RR interval
     private static final double SYS_CENTER = 0.18;
@@ -49,8 +50,9 @@ public class Spo2Source implements BeatDrivenSource {
 
         double wave = 0;
         for (Beat b : beats.beats()) {
-            double delay = 160.0 * Math.sqrt(b.rrMs() / 1000.0) + PULSE_TRANSIT_MS;
-            double p = (tMs - (b.onsetMs() + delay)) / b.rrMs();
+            double delay = EcgSource.rOffsetMs(b.rrMs()) + PULSE_TRANSIT_MS;
+            double pulseRr = Math.min(b.rrMs(), MAX_PULSE_RR_MS);
+            double p = (tMs - (b.onsetMs() + delay)) / pulseRr;
             if (p > MIN_PHASE && p < MAX_PHASE) {
                 wave += beatWave(p);
             }

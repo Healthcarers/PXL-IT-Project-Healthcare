@@ -54,4 +54,24 @@ class EcgSourceTest {
 
         assertThat(ecg.valueAt(500, vitals(0), RhythmType.SINUS, beats)).isZero();
     }
+
+    @Test
+    void veryLowHeartRatePreservesFullPqrstWithoutClipping() {
+        for (double hr : new double[]{1, 5, 10}) {
+            VitalsSnapshot v = vitals(hr);
+            BeatTimeline beats = new BeatTimeline(1, 0);
+            beats.extendTo(1_200, hr, RhythmType.SINUS);
+
+            double pWave = ecg.valueAt(0, v, RhythmType.SINUS, beats);
+            double rPeak = ecg.valueAt(240, v, RhythmType.SINUS, beats);
+            double tWave = ecg.valueAt(510, v, RhythmType.SINUS, beats);
+            double beforeCutoff = ecg.valueAt(899, v, RhythmType.SINUS, beats);
+            double afterCutoff = ecg.valueAt(901, v, RhythmType.SINUS, beats);
+
+            assertThat(pWave).isCloseTo(0.15, within(0.02));
+            assertThat(rPeak).isCloseTo(1.0, within(0.05));
+            assertThat(tWave).isCloseTo(0.3, within(0.05));
+            assertThat(Math.abs(beforeCutoff - afterCutoff)).isLessThan(0.001);
+        }
+    }
 }

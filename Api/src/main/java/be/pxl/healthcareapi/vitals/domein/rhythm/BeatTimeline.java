@@ -51,6 +51,12 @@ public final class BeatTimeline {
         }
 
         double rr = 60000.0 / heartRate;
+        double maxNext = beats.isEmpty()
+                ? horizon
+                : Math.max(horizon, beats.getLast().onsetMs() + rr * (1 + jitterFraction));
+        if (nextOnsetMs > maxNext) {
+            nextOnsetMs = maxNext;
+        }
         while (nextOnsetMs <= horizon) {
             beats.add(new Beat(nextOnsetMs, rr));
             nextOnsetMs += rr * (1 + jitterFraction * (2 * random.nextDouble() - 1));

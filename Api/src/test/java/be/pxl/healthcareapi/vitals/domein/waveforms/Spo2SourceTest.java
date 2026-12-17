@@ -175,6 +175,21 @@ class Spo2SourceTest {
         assertThat(spo2PeakTime).isGreaterThan(ibpPeakTime);
     }
 
+    @Test
+    void veryLowHeartRateProducesCompletePulseWithoutCutoff() {
+        VitalsSnapshot snap = new VitalsSnapshot(1, 98, 15, 38, 1.0, 120, 80, 36.5);
+        BeatTimeline beats = new BeatTimeline(1, 0);
+        beats.extendTo(4_000, 1, RhythmType.SINUS);
+
+        double max = Double.NEGATIVE_INFINITY;
+        for (double t = 0; t < 3_000; t += 4) {
+            max = Math.max(max, src.valueAt(t, snap, RhythmType.SINUS, beats));
+        }
+
+        assertThat(max).isGreaterThan(0.85);
+        assertThat(src.valueAt(3_500, snap, RhythmType.SINUS, beats)).isCloseTo(0.05, within(0.01));
+    }
+
     private double findPeakMsInFirstBeat(VitalsSnapshot snap) {
         BeatTimeline beats = new BeatTimeline(1, 0);
         double start = delayMs(snap);
