@@ -365,6 +365,54 @@ class RoomSimulationServiceTest {
         verify(messaging).convertAndSend("/topic/rooms/ABC123/rhythm", RhythmInfo.from(RhythmType.SINUS));
     }
 
+    @Test
+    void asystoleSnapsHeartRateToZeroRejectsNonZeroUpdatesAndResetsToSinusOnSwitchOrRecovery() {
+        UUID learner = UUID.randomUUID();
+        when(participants.existsByRoomIdAndUserId(room.getId(), learner)).thenReturn(true);
+
+        service.control("ABC123", owner, START);
+        clearInvocations(messaging);
+
+        var asystole = service.updateRhythm("ABC123", owner, RhythmType.ASYSTOLE);
+        assertThat(asystole.rhythm()).isEqualTo(RhythmInfo.from(RhythmType.ASYSTOLE));
+        assertThat(asystole.vitals().heartRate()).isZero();
+        assertThat(service.getVitals("ABC123", learner).heartRate()).isZero();
+        assertThat(service.streamingStates().get("ABC123").rhythm()).isEqualTo(RhythmType.ASYSTOLE);
+        verify(messaging).convertAndSend("/topic/rooms/ABC123/rhythm", RhythmInfo.from(RhythmType.ASYSTOLE));
+        verify(messaging).convertAndSend("/topic/rooms/ABC123/vitals", VitalsResponse.from(initial.withHeartRate(0.0)));
+
+        // Non-zero HR rejected while in asystole, other vitals and HR=0 still accepted
+        assertThatThrownBy(() -> service.updateVitals("ABC123", owner,
+                new VitalsUpdateRequest(75.0, null, null, null, null, null, null, null)))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatCode(() -> service.updateVitals("ABC123", owner,
+                new VitalsUpdateRequest(null, 85.0, null, null, null, null, null, null)))
+                .doesNotThrowAnyException();
+
+        // Switching back to SINUS snaps HR back to 75
+        var backToSinus = service.updateRhythm("ABC123", owner, RhythmType.SINUS);
+        assertThat(backToSinus.rhythm()).isEqualTo(RhythmInfo.from(RhythmType.SINUS));
+        assertThat(backToSinus.vitals().heartRate()).isEqualTo(75.0);
+        assertThat(service.getVitals("ABC123", learner).heartRate()).isEqualTo(75.0);
+    }
+
+    @Test
+    void settingHeartRateToZeroOnSinusDoesNotSwitchRhythmToAsystole() {
+        UUID learner = UUID.randomUUID();
+        when(participants.existsByRoomIdAndUserId(room.getId(), learner)).thenReturn(true);
+
+        service.control("ABC123", owner, START);
+        service.updateVitals("ABC123", owner,
+                new VitalsUpdateRequest(0.0, null, null, null, null, null, null, null));
+        for (int i = 0; i < 300; i++) {
+            service.rampTick();
+        }
+
+        assertThat(service.getVitals("ABC123", learner).heartRate()).isZero();
+        assertThat(service.getRhythm("ABC123", learner)).isEqualTo(RhythmInfo.from(RhythmType.SINUS));
+        assertThat(service.streamingStates().get("ABC123").rhythm()).isEqualTo(RhythmType.SINUS);
+    }
+
     private Room room(String code, Scenario scenario) {
         var result = new Room(code, "Simulatie", owner);
         ReflectionTestUtils.setField(result, "id", UUID.randomUUID());

@@ -78,4 +78,18 @@ class BeatTimelineTest {
         assertThat(t.beats()).hasSizeGreaterThanOrEqualTo(2);
         assertThat(t.beats().get(1).onsetMs()).isCloseTo(800.0, within(1e-6));
     }
+
+    @Test
+    void asystoleClearsBeatsAndResumesCleanlyOnSinus() {
+        BeatTimeline t = new BeatTimeline(7, 0);
+        t.extendTo(1_000, 75, RhythmType.SINUS);
+        assertThat(t.beats()).isNotEmpty();
+
+        t.extendTo(1_200, 75, RhythmType.ASYSTOLE);
+        assertThat(t.beats()).isEmpty();
+
+        t.extendTo(2_000, 75, RhythmType.SINUS);
+        assertThat(t.beats()).isNotEmpty();
+        assertThat(t.beats().getFirst().onsetMs()).isGreaterThanOrEqualTo(1_200 + BeatTimeline.LOOKAHEAD_MS);
+    }
 }

@@ -74,4 +74,13 @@ class EcgSourceTest {
             assertThat(Math.abs(beforeCutoff - afterCutoff)).isLessThan(0.001);
         }
     }
+
+    @Test
+    void asystoleIsAlwaysFlatline() {
+        BeatTimeline beats = new BeatTimeline(1, 0);
+        beats.extendTo(1_000, 75, RhythmType.SINUS);
+
+        assertThat(ecg.valueAt(160, vitals(75), RhythmType.ASYSTOLE, beats)).isZero();
+        assertThat(ecg.valueAt(160, vitals(0), RhythmType.ASYSTOLE, beats)).isZero();
+    }
 }

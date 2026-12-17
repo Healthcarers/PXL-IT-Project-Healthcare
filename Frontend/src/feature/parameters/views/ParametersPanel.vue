@@ -12,6 +12,12 @@ import CapnoRespControlCard from "../components/controls/CapnoRespControlCard.vu
 import type { CapnoRespMode } from "../../lector/type/lector.ts";
 import BloodPressureControlCard from "../components/controls/BloodPressureControlCard.vue";
 import TemperatureControlComponent from "../components/controls/TemperatureControlComponent.vue";
+import type { RhythmInfo } from "../../room/services/roomSimulationService.ts";
+
+const RHYTHM_LABELS: Record<string, string> = {
+  SINUS: "Sinusritme",
+  ASYSTOLE: "Asystolie",
+};
 
 const store = useParameterStore();
 
@@ -20,15 +26,39 @@ const props = withDefaults(
     roomCode: string;
     parameters: Parameters;
     expanded?: boolean;
+    rhythms?: RhythmInfo[];
+    activeRhythm?: RhythmInfo | null;
+    rhythmBusy?: boolean;
+    rhythmError?: string | null;
   }>(),
   {
     expanded: false,
+    rhythms: () => [],
+    activeRhythm: null,
+    rhythmBusy: false,
+    rhythmError: null,
   },
 );
 
 const emit = defineEmits<{
   "update:parameters": [value: Parameters];
+  "select-rhythm": [type: string];
 }>();
+
+const selectedRhythmType = computed(
+  () => props.activeRhythm?.type ?? props.rhythms[0]?.type ?? "",
+);
+
+function rhythmLabel(type: string): string {
+  return RHYTHM_LABELS[type] ?? type;
+}
+
+function handleRhythmChange(event: Event) {
+  const value = (event.target as HTMLSelectElement).value;
+  if (value && value !== selectedRhythmType.value) {
+    emit("select-rhythm", value);
+  }
+}
 
 const outOfRangeKey = ref<ParameterKey | null>(null);
 
@@ -64,16 +94,45 @@ function updateParam<K extends keyof Parameters>(
     aria-label="Parameters (realtime)"
     class="flex flex-col rounded-2xl border border-[#222228] bg-[#0e0e11] p-3 sm:p-4"
   >
-    <div class="mb-2">
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
       <h2 class="!m-0 text-base font-bold text-white">Parameters (realtime)</h2>
+
+      <div
+        v-if="rhythms.length > 0"
+        class="flex items-center gap-2"
+      >
+        <label
+          for="rhythm-select"
+          class="text-xs font-semibold uppercase tracking-wide text-[#a1a1aa]"
+        >
+          Hartritme
+        </label>
+        <select
+          id="rhythm-select"
+          data-testid="rhythm-select"
+          aria-label="Hartritme"
+          :value="selectedRhythmType"
+          :disabled="rhythmBusy"
+          class="rounded-xl border border-[#3a3a44] bg-[#141418] px-3 py-1.5 text-sm font-medium text-white outline-none transition hover:border-white/50 focus-visible:border-[#22c55e] disabled:cursor-not-allowed disabled:opacity-50"
+          @change="handleRhythmChange"
+        >
+          <option
+            v-for="rhythm in rhythms"
+            :key="rhythm.type"
+            :value="rhythm.type"
+          >
+            {{ rhythmLabel(rhythm.type) }}
+          </option>
+        </select>
+      </div>
     </div>
 
     <p
-      v-if="store.error"
+      v-if="store.error || rhythmError"
       role="alert"
       class="mb-4 rounded-xl border border-[#ef4444] bg-[#ef4444]/10 px-4 py-3 text-sm text-[#fca5a5]"
     >
-      {{ store.error }}
+      {{ store.error || rhythmError }}
     </p>
 
     <div
@@ -97,6 +156,8 @@ function updateParam<K extends keyof Parameters>(
       <HeartRateControlCard
         :room-code="roomCode"
         :model-value="props.parameters.heartRate"
+        :min="activeRhythm?.min"
+        :max="activeRhythm?.max"
         :horizontal="expanded"
         :out-of-range="outOfRangeKey === 'heartRate'"
         @update:model-value="updateParam('heartRate', $event)"
