@@ -15,7 +15,7 @@ public record RegisterRequest(
         String lastname,
 
         @NotBlank(message = "E-mailadres is verplicht")
-        @Email(message = "Voer een geldig e-mailadres in")
+        @Email(regexp = "^[^@\\s]+@[^@\\s]+\\.[^@\\s]{2,}$", message = "Voer een geldig e-mailadres in")
         String email,
 
         @NotBlank(message = "Wachtwoord is verplicht")

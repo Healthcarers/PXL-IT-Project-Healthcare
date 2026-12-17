@@ -86,6 +86,19 @@ public class AuthControllerTests {
     }
 
     @Test
+    void registerUser_ShouldReturnBadRequestWhenEmailHasNoDomainExtension() throws Exception {
+        // Arrange
+        RegisterRequest request = new RegisterRequest("test", "user", "naam@pxl", "testpass", "testpass");
+
+        // Act & Assert
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string("Voer een geldig e-mailadres in"));
+    }
+
+    @Test
     void registerUser_ShouldReturnBadRequestWhenPasswordsDoNotMatch() throws Exception {
         // Arrange
         String jsonBody = """
