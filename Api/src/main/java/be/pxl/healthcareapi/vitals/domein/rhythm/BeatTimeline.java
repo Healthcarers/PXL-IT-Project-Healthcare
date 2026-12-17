@@ -9,7 +9,7 @@ public final class BeatTimeline {
     /** How far ahead of the sample clock beats are generated, so P waves start before their onset. */
     public static final double LOOKAHEAD_MS = 300;
 
-    private static final double KEEP_MS = 2000;
+    private static final double KEEP_MS = 10_000;
     private static final double DEFAULT_JITTER = 0.02;
 
     private final Random random;

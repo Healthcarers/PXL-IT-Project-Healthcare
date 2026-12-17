@@ -3,6 +3,8 @@ package be.pxl.healthcareapi.vitals.services;
 import be.pxl.healthcareapi.vitals.domein.VitalsSnapshot;
 import be.pxl.healthcareapi.vitals.domein.rhythm.RhythmType;
 import be.pxl.healthcareapi.vitals.domein.waveforms.EcgSource;
+import be.pxl.healthcareapi.vitals.domein.waveforms.IbpSource;
+import be.pxl.healthcareapi.vitals.domein.waveforms.Spo2Source;
 import be.pxl.healthcareapi.vitals.domein.waveforms.WaveformSource;
 import be.pxl.healthcareapi.vitals.dto.WaveformChunk;
 import be.pxl.healthcareapi.vitals.repository.VitalsRepository;
@@ -174,6 +176,45 @@ public class WaveformStreamServiceTest {
         assertThat(maxSample(room1.samples())).isGreaterThan(0.8);
         assertThat(maxSample(global.samples())).isGreaterThan(0.8);
         assertThat(room2.samples()).containsOnly(0.0);
+    }
+
+    @Test
+    void ecgIbpAndSpo2ShareRoomBeatTimelineAndFlatlineTogether() {
+        var activeVitals = new VitalsSnapshot(75, 98, 15, 38, 1.0, 120, 80, 36.5);
+        var flatlineVitals = new VitalsSnapshot(0, 98, 15, 38, 1.0, 120, 80, 36.5);
+        var svc = service(new EcgSource(), new IbpSource(), new Spo2Source());
+
+        when(simulations.streamingStates()).thenReturn(Map.of(
+                "ROOM1", new RoomSimulationService.StreamState(activeVitals, RhythmType.SINUS),
+                "ROOM2", new RoomSimulationService.StreamState(flatlineVitals, RhythmType.SINUS)));
+
+        clock.set(60 * ONE_SECOND_NS);
+        svc.publishTick();
+        clearInvocations(messaging);
+
+        clock.addAndGet(2 * ONE_SECOND_NS);
+        svc.publishTick();
+
+        var ecgCaptor = ArgumentCaptor.forClass(Object.class);
+        var ibpCaptor = ArgumentCaptor.forClass(Object.class);
+        var spo2Captor = ArgumentCaptor.forClass(Object.class);
+        var flatEcgCaptor = ArgumentCaptor.forClass(Object.class);
+        var flatIbpCaptor = ArgumentCaptor.forClass(Object.class);
+        var flatSpo2Captor = ArgumentCaptor.forClass(Object.class);
+
+        verify(messaging).convertAndSend(eq("/topic/rooms/ROOM1/waveform/ecg"), ecgCaptor.capture());
+        verify(messaging).convertAndSend(eq("/topic/rooms/ROOM1/waveform/ibp"), ibpCaptor.capture());
+        verify(messaging).convertAndSend(eq("/topic/rooms/ROOM1/waveform/spo2"), spo2Captor.capture());
+        verify(messaging).convertAndSend(eq("/topic/rooms/ROOM2/waveform/ecg"), flatEcgCaptor.capture());
+        verify(messaging).convertAndSend(eq("/topic/rooms/ROOM2/waveform/ibp"), flatIbpCaptor.capture());
+        verify(messaging).convertAndSend(eq("/topic/rooms/ROOM2/waveform/spo2"), flatSpo2Captor.capture());
+
+        assertThat(maxSample(((WaveformChunk) ecgCaptor.getValue()).samples())).isGreaterThan(0.8);
+        assertThat(maxSample(((WaveformChunk) ibpCaptor.getValue()).samples())).isGreaterThan(115.0);
+        assertThat(maxSample(((WaveformChunk) spo2Captor.getValue()).samples())).isGreaterThan(0.8);
+        assertThat(((WaveformChunk) flatEcgCaptor.getValue()).samples()).containsOnly(0.0);
+        assertThat(((WaveformChunk) flatIbpCaptor.getValue()).samples()).containsOnly(0.0);
+        assertThat(((WaveformChunk) flatSpo2Captor.getValue()).samples()).containsOnly(0.05);
     }
 
     private static double maxSample(double[] samples) {

@@ -82,6 +82,9 @@ public class SecurityConfig {
                         .requestMatchers("/api/scenarios", "/api/scenarios/**")
                         .hasRole("LECTOR")
 
+                        .requestMatchers(HttpMethod.GET, "/api/rhythms")
+                        .hasRole("LECTOR")
+
                         .requestMatchers(HttpMethod.GET, "/api/channels", "/api/health").permitAll()
                         .anyRequest().authenticated()
                 )

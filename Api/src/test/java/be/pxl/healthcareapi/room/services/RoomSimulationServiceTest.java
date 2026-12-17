@@ -231,7 +231,7 @@ class RoomSimulationServiceTest {
     }
 
     @Test
-    void rhythmIsScopedPerRoomUpdatesTargetHeartRateAndBroadcastsOnRoomTopic() {
+    void rhythmIsScopedPerRoomSnapsHeartRateImmediatelyAndBroadcastsOnRoomTopic() {
         Room second = room("DEF456", scenario(ScenarioStatus.PUBLISHED, initial));
         when(rooms.findForUpdate("DEF456")).thenReturn(Optional.of(second));
         UUID learner = UUID.randomUUID();
@@ -244,14 +244,20 @@ class RoomSimulationServiceTest {
 
         clearInvocations(messaging);
         var updated = service.updateRhythm("ABC123", owner, RhythmType.SINUS);
+        double defaultBpm = RhythmType.SINUS.heartRate().defaultBpm();
+        var expectedVitals = VitalsResponse.from(initial.withHeartRate(defaultBpm));
 
         assertThat(updated.rhythm()).isEqualTo(RhythmInfo.from(RhythmType.SINUS));
-        assertThat(updated.vitals().heartRate()).isEqualTo(RhythmType.SINUS.heartRate().defaultBpm());
+        assertThat(updated.vitals().heartRate()).isEqualTo(defaultBpm);
+        assertThat(service.getVitals("ABC123", learner).heartRate()).isEqualTo(defaultBpm);
+        assertThat(service.streamingStates().get("ABC123").vitals().heartRate()).isEqualTo(defaultBpm);
         assertThat(service.streamingStates().get("ABC123").rhythm()).isEqualTo(RhythmType.SINUS);
+        verify(messaging).convertAndSend("/topic/rooms/ABC123/vitals", expectedVitals);
         verify(messaging).convertAndSend("/topic/rooms/ABC123/rhythm", RhythmInfo.from(RhythmType.SINUS));
         verify(messaging).convertAndSend("/topic/rooms/ABC123/simulation-changed", Boolean.TRUE);
         verify(messaging, never()).convertAndSend(eq("/topic/rhythm"), any(Object.class));
         verify(messaging, never()).convertAndSend(eq("/topic/rooms/DEF456/rhythm"), any(Object.class));
+        verify(messaging, never()).convertAndSend(eq("/topic/rooms/DEF456/vitals"), any(Object.class));
     }
 
     @Test

@@ -145,17 +145,14 @@ public class RoomSimulationService implements RoomSimulationOperations {
                 return session.lecturerState(clock);
             }
             session.rhythm = type;
+            session.vitals = session.vitals.withHeartRate(defaultBpm);
             session.targetVitals = session.targetVitals.withHeartRate(defaultBpm);
             session.shockSequence++;
             if (session.status == Status.READY) {
                 session.initialRhythm = type;
-                session.vitals = session.vitals.withHeartRate(defaultBpm);
                 session.initial = session.vitals;
-                publish(room.getCode(), session);
-            } else {
-                publishRhythm(room.getCode(), session);
-                publishSimulationChanged(room.getCode());
             }
+            publish(room.getCode(), session);
             return session.lecturerState(clock);
         }
     }
