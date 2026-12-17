@@ -1,6 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { createPinia } from 'pinia'
-import { describe, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App.vue'
 import router from './router'
 
@@ -22,6 +22,10 @@ vi.mock('./feature/scenario/services/scenarioService', () => ({ scenarioService:
 vi.mock('./feature/room/views/HostDashboardView.vue', () => ({
   default: { props: ['code'], template: '<h1>Hostdashboard {{ code }}</h1>' },
 }))
+
+beforeEach(() => {
+  setActivePinia(createPinia())
+})
 
 describe('Scenario navigation', () => {
   it('opent de uitlogbevestiging via Lector in de bovenste navbar', async () => {
@@ -155,6 +159,21 @@ describe('Scenario navigation', () => {
     expect(nav.findAll('a').map(link => link.text())).toEqual(['Room joinen'])
     expect(wrapper.get('header').text()).toContain('Cursist')
     expect(wrapper.get('header').text()).not.toContain('Lector')
+    expect(wrapper.find('button[aria-label="Informatie"]').exists()).toBe(false)
+    await router.push('/monitor?code=ABC123')
+    await flushPromises()
+    const infoButton = wrapper.get('button[aria-label="Informatie"]')
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    await infoButton.trigger('click')
+    const infoDialog = wrapper.get('[role="dialog"]')
+    expect(infoDialog.classes()).toContain('fixed')
+    expect(infoDialog.classes()).toContain('items-center')
+    expect(infoDialog.findAll('h3').map(heading => heading.text())).toEqual([
+      'Beschrijving',
+      'Voorgeschiedenis',
+    ])
+    await infoDialog.get('button').trigger('click')
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
     await nav.get('a').trigger('click')
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('home'))
     expect(nav.get('a').attributes('aria-current')).toBe('page')
@@ -168,7 +187,8 @@ describe('Scenario navigation', () => {
     const wrapper = mount(App, { global: { plugins: [router], stubs: { RouterView: true } } })
 
     try {
-      const logoutButton = wrapper.get('header button')
+      const logoutButton = wrapper.findAll('header button')
+        .find(button => button.text() === 'Uitloggen')!
       expect(logoutButton.text()).toBe('Uitloggen')
 
       await logoutButton.trigger('click')
