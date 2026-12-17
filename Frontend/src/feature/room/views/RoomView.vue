@@ -484,6 +484,12 @@ onUnmounted(() => {
           <p class="mt-2 text-sm text-gray-500">
             Controleer de roomcode of probeer opnieuw.
           </p>
+          <button
+            class="mt-6 rounded-lg border border-gray-300 bg-white px-4 py-3 text-sm font-bold hover:bg-gray-100"
+            @click="returnToJoinPage"
+          >
+            Ga terug
+          </button>
         </div>
 
         <p
