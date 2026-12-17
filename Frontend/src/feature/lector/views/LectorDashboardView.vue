@@ -10,6 +10,10 @@ import { useAuthStore } from "../../login/store/Authstore.ts";
 import { provideMonitorRoom } from "../../room/composable/useMonitorRoom.ts";
 import ScenarioPlaybackCard from "../../scenario/components/ScenarioPlaybackCard.vue";
 import ParametersPanel from "../../parameters/views/ParametersPanel.vue";
+import {
+  roomSimulationService,
+  type RhythmInfo,
+} from "../../room/services/roomSimulationService.ts";
 import { DEFAULT_PARAMETERS, type Parameters } from "../type/lector.ts";
 
 const PARTICIPANTS_POLL_MS = 5000;
@@ -42,6 +46,10 @@ const feedbackNotice = ref("");
 const parameters = ref<Parameters>({
   ...DEFAULT_PARAMETERS,
 });
+const availableRhythms = ref<RhythmInfo[]>([]);
+const activeRhythm = ref<RhythmInfo | null>(null);
+const rhythmBusy = ref(false);
+const rhythmError = ref<string | null>(null);
 const returningToCreate = ref(false);
 
 let participantsPollInterval: ReturnType<typeof setInterval> | null = null;
@@ -129,9 +137,42 @@ async function initializeDashboard() {
     }
 
     await loadParticipants(props.code);
+    void loadAvailableRhythms();
     startParticipantsPolling();
   } catch {
     // Foutmelding wordt beheerd door useRoom().
+  }
+}
+
+async function loadAvailableRhythms() {
+  try {
+    const rhythms = await roomSimulationService.listRhythms();
+    availableRhythms.value = rhythms;
+    if (!activeRhythm.value && rhythms.length > 0) {
+      activeRhythm.value =
+        rhythms.find((r) => r.type === "SINUS") ?? rhythms[0] ?? null;
+    }
+  } catch {
+    // Ritmelijst is optioneel als het ophalen tijdelijk faalt.
+  }
+}
+
+async function handleSelectRhythm(type: string) {
+  if (rhythmBusy.value || closingRoom.value || returningToCreate.value) return;
+  rhythmBusy.value = true;
+  rhythmError.value = null;
+  try {
+    const updated = await roomSimulationService.updateRhythm(props.code, type);
+    if (updated.rhythm) {
+      activeRhythm.value = updated.rhythm;
+    }
+    if (updated.vitals) {
+      parameters.value = { ...parameters.value, ...updated.vitals };
+    }
+  } catch {
+    rhythmError.value = "Het hartritme kon niet worden aangepast.";
+  } finally {
+    rhythmBusy.value = false;
   }
 }
 
@@ -194,6 +235,8 @@ watch(
   () => {
     cancelPendingReturn();
     activeScenarioId.value = undefined;
+    activeRhythm.value = null;
+    rhythmError.value = null;
     void initializeDashboard();
   },
 );
@@ -282,6 +325,7 @@ onUnmounted(() => {
             :disabled="closingRoom || returningToCreate"
             @update:vitals="parameters = { ...parameters, ...$event }"
             @update:scenario-id="activeScenarioId = $event"
+            @update:rhythm="activeRhythm = $event"
           />
         </div>
 
@@ -289,6 +333,11 @@ onUnmounted(() => {
           v-model:parameters="parameters"
           :room-code="code"
           :expanded="previewCollapsed"
+          :rhythms="availableRhythms"
+          :active-rhythm="activeRhythm"
+          :rhythm-busy="rhythmBusy"
+          :rhythm-error="rhythmError"
+          @select-rhythm="handleSelectRhythm"
         />
       </div>
     </main>

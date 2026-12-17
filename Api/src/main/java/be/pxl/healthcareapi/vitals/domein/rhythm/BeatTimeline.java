@@ -44,9 +44,9 @@ public final class BeatTimeline {
     public void extendTo(double tMs, double heartRate, RhythmType rhythm) {
         double horizon = tMs + LOOKAHEAD_MS;
 
-        if (heartRate <= 0) {
+        if (heartRate <= 0 || rhythm == RhythmType.ASYSTOLE) {
+            beats.clear();
             nextOnsetMs = Math.max(nextOnsetMs, horizon);
-            beats.removeIf(b -> b.onsetMs() < tMs - KEEP_MS);
             return;
         }
 

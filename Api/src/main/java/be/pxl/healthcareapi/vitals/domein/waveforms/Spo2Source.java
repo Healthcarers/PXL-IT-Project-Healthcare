@@ -46,7 +46,7 @@ public class Spo2Source implements BeatDrivenSource {
 
     @Override
     public double valueAt(double tMs, VitalsSnapshot v, RhythmType rhythm, BeatTimeline beats) {
-        if (v.heartRate() <= 0) return BASELINE;
+        if (v.heartRate() <= 0 || rhythm == RhythmType.ASYSTOLE) return BASELINE;
 
         double wave = 0;
         for (Beat b : beats.beats()) {
