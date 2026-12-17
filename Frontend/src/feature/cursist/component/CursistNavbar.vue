@@ -44,9 +44,15 @@ function changeDialogState() {
           type="button"
           aria-label="Informatie"
           :aria-expanded="openInfo"
+          class="inline-flex size-7 cursor-pointer items-center justify-center rounded-full border border-pxl-gold font-serif text-lg font-bold leading-none shadow-sm transition-colors hover:bg-pxl-gold hover:text-pxl-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pxl-gold focus-visible:ring-offset-2 focus-visible:ring-offset-pxl-black"
+          :class="
+            openInfo
+              ? 'bg-pxl-gold text-pxl-black'
+              : 'bg-pxl-gold/10 text-pxl-gold'
+          "
           @click="changeDialogState"
         >
-          i
+          <span aria-hidden="true">i</span>
         </button>
         <span class="rounded-full border border-pxl-gold px-3 py-1 text-xs">
           Cursist
