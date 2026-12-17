@@ -52,4 +52,17 @@ class Etco2SourceTest {
         assertThat(src.valueAt(1234, v))
                 .isCloseTo(src.valueAt(1234 + p, v), within(1e-9));
     }
+
+    @Test
+    void plateauHasNoCardiogenicRippleWhenHeartRateIsZero() {
+        VitalsSnapshot flatline = new VitalsSnapshot(0, 98, 15, 38, 1.0, 120, 80, 36.5);
+        double period = src.periodMs(flatline);
+        double previous = src.valueAt(0.50 * period, flatline);
+
+        for (double frac = 0.52; frac <= 0.90; frac += 0.02) {
+            double current = src.valueAt(frac * period, flatline);
+            assertThat(current).isGreaterThanOrEqualTo(previous);
+            previous = current;
+        }
+    }
 }

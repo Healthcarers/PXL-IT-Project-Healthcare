@@ -200,7 +200,50 @@ describe("AdminDashboardView.vue", () => {
     expect(wrapper.find("table[aria-label='Recente accounts']").exists()).toBe(
       false,
     );
-    expect(wrapper.text()).toContain("Geen accounts beschikbaar");
+    expect(wrapper.text()).toContain("Geen accounts gevonden");
+  });
+
+  it("zoekt op naam of e-mailadres, filtert op rol en toont 'Geen accounts gevonden' zonder resultaten", async () => {
+    mockAdminGet();
+
+    const wrapper = mount(AdminDashboardView);
+    await flushPromises();
+
+    const searchInput = wrapper.get("#admin-accounts-search");
+    const roleFilter = wrapper.get("#admin-accounts-role-filter");
+
+    // Zoeken op voornaam/achternaam
+    await searchInput.setValue("inge maes");
+    let rows = wrapper.findAll("table[aria-label='Recente accounts'] tbody tr");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.text()).toContain("Inge Maes");
+
+    // Zoeken op e-mailadres (case-insensitief)
+    await searchInput.setValue("STUDENT.PXL.BE");
+    rows = wrapper.findAll("table[aria-label='Recente accounts'] tbody tr");
+    expect(rows).toHaveLength(2);
+
+    // Filteren op rol
+    await searchInput.setValue("");
+    await roleFilter.setValue("Lector");
+    rows = wrapper.findAll("table[aria-label='Recente accounts'] tbody tr");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.text()).toContain("Inge Maes");
+
+    // Combinatie zonder resultaten -> "Geen accounts gevonden"
+    await searchInput.setValue("onbestaand@pxl.be");
+    expect(wrapper.find("table[aria-label='Recente accounts']").exists()).toBe(
+      false,
+    );
+    expect(wrapper.text()).toContain("Geen accounts gevonden");
+
+    // Filters wissen herstelt alle rijen
+    await wrapper
+      .findAll("button")
+      .find((btn) => btn.text().trim() === "Filters wissen")!
+      .trigger("click");
+    rows = wrapper.findAll("table[aria-label='Recente accounts'] tbody tr");
+    expect(rows).toHaveLength(3);
   });
 
   it("maakt een cursist via de adminstore lector en toont een bevestigingsmelding", async () => {

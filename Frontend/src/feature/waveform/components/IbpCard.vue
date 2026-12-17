@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import { useVitals } from "../../vitals/composable/useVitals.ts";
 import { useChannelActive } from "../../../websocket/useChannelActive.ts";
+import { formatBloodPressure } from "../../vitals/composable/formatMonitorVital.ts";
 import MonitorCard from "./MonitorCard.vue";
 
 const props = withDefaults(
@@ -40,11 +41,7 @@ function handleToggle(): void {
           { 'opacity-[0.35]': !isActive },
         ]"
       >
-        {{
-          !isActive || vitals?.sysIbp == null || vitals?.diasIbp == null
-            ? "--"
-            : `${vitals.sysIbp}/${vitals.diasIbp}`
-        }}
+        {{ !isActive ? "--" : formatBloodPressure(vitals?.sysIbp, vitals?.diasIbp) }}
       </span>
     </div>
   </MonitorCard>

@@ -248,6 +248,65 @@ class RoomServiceTest {
     }
 
     @Test
+    void updateRoomInformationSavesBothFieldsAndReturnsThem() {
+        Room room = new Room("ABC123", "Test room", ownerId);
+        when(roomRepository.findForUpdate("ABC123")).thenReturn(Optional.of(room));
+        when(roomRepository.save(room)).thenReturn(room);
+        when(roomParticipantRepository.countByRoomId(room.getId())).thenReturn(2L);
+
+        RoomResponse result = roomService.updateRoomInformation(
+                "ABC123",
+                ownerId,
+                "Beschrijving",
+                "Voorgeschiedenis"
+        );
+
+        assertEquals("Beschrijving", room.getDescription());
+        assertEquals("Voorgeschiedenis", room.getPreHistory());
+        assertEquals("Beschrijving", result.description());
+        assertEquals("Voorgeschiedenis", result.preHistory());
+        verify(roomRepository).save(room);
+    }
+
+    @Test
+    void updateRoomInformationRejectsNonOwner() {
+        Room room = new Room("ABC123", "Test room", ownerId);
+        UUID otherUser = UUID.randomUUID();
+        when(roomRepository.findForUpdate("ABC123")).thenReturn(Optional.of(room));
+
+        assertThrows(
+                org.springframework.security.access.AccessDeniedException.class,
+                () -> roomService.updateRoomInformation(
+                        "ABC123",
+                        otherUser,
+                        "Beschrijving",
+                        "Voorgeschiedenis"
+                )
+        );
+
+        verify(roomRepository, never()).save(any(Room.class));
+    }
+
+    @Test
+    void updateRoomInformationRejectsClosedRoom() {
+        Room room = new Room("ABC123", "Test room", ownerId);
+        room.close();
+        when(roomRepository.findForUpdate("ABC123")).thenReturn(Optional.of(room));
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> roomService.updateRoomInformation(
+                        "ABC123",
+                        ownerId,
+                        "Beschrijving",
+                        "Voorgeschiedenis"
+                )
+        );
+
+        verify(roomRepository, never()).save(any(Room.class));
+    }
+
+    @Test
     void createRoom_addsOwnerAsParticipant() {
         when(roomRepository.existsByCode(anyString())).thenReturn(false);
         when(roomRepository.save(any(Room.class)))

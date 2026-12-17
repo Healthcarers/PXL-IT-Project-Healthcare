@@ -59,7 +59,7 @@ jobs:
             terraform destroy -auto-approve -input=false
           else
             terraform destroy -auto-approve -input=false \
-              -target="azurerm_portal_dashboard.monitoring" \
+              -target="azurerm_portal_dashboard.dashboards" \
               -target="azurerm_monitor_metric_alert.availability_failed" \
               -target="azurerm_monitor_metric_alert.alerts" \
               -target="azurerm_application_insights_standard_web_test.api_availability" \
@@ -97,7 +97,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Setup Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
 
       - name: Generate Offline Status Page
         run: |

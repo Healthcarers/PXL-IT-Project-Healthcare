@@ -270,17 +270,30 @@ onUnmounted(() => {
             </div>
           </div>
 
-          <!-- Description -->
-          <div v-if="currentRoom.description" class="mt-8">
-            <h2
-              class="text-sm font-bold uppercase tracking-wider text-gray-400"
-            >
-              Opdracht
-            </h2>
-
-            <p class="mt-2 whitespace-pre-wrap leading-relaxed">
-              {{ currentRoom.description }}
-            </p>
+          <div
+            v-if="currentRoom.description || currentRoom.preHistory"
+            class="mt-8 space-y-6"
+          >
+            <section v-if="currentRoom.description">
+              <h2
+                class="text-sm font-bold uppercase tracking-wider text-gray-400"
+              >
+                Beschrijving
+              </h2>
+              <p class="mt-2 whitespace-pre-wrap leading-relaxed">
+                {{ currentRoom.description }}
+              </p>
+            </section>
+            <section v-if="currentRoom.preHistory">
+              <h2
+                class="text-sm font-bold uppercase tracking-wider text-gray-400"
+              >
+                Voorgeschiedenis
+              </h2>
+              <p class="mt-2 whitespace-pre-wrap leading-relaxed">
+                {{ currentRoom.preHistory }}
+              </p>
+            </section>
           </div>
 
           <!-- Statistics -->

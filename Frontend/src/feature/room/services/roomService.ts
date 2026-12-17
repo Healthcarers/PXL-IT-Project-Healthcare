@@ -4,6 +4,7 @@ import type {
   RoomParticipant,
   RoomScenario,
   CreateRoomRequest,
+  UpdateRoomInformationRequest,
 } from "../types/room";
 
 export const roomService = {
@@ -20,6 +21,19 @@ export const roomService = {
     });
 
     return this.getByCode(createdRoom.code);
+  },
+
+  updateInformation(
+    code: string,
+    information: UpdateRoomInformationRequest,
+  ): Promise<Room> {
+    return apiRequest<Room>(
+      `/rooms/${encodeURIComponent(code)}/details`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(information),
+      },
+    );
   },
 
   getByCode(code: string): Promise<Room> {

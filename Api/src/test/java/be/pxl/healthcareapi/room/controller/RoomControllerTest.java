@@ -82,6 +82,7 @@ class RoomControllerTest {
                 "ABC123",
                 "Test room",
                 "Test description",
+                "Test prehistory",
                 LocalDateTime.now(),
                 RoomStatus.OPEN,
                 ownerId,
@@ -97,6 +98,7 @@ class RoomControllerTest {
                 .andExpect(jsonPath("$.code").value("ABC123"))
                 .andExpect(jsonPath("$.name").value("Test room"))
                 .andExpect(jsonPath("$.description").value("Test description"))
+                .andExpect(jsonPath("$.preHistory").value("Test prehistory"))
                 .andExpect(jsonPath("$.ownerId").value(ownerId.toString()))
                 .andExpect(jsonPath("$.participantCount").value(3))
                 .andExpect(jsonPath("$.status").value("OPEN"));
@@ -333,6 +335,7 @@ class RoomControllerTest {
                 "ABC123",
                 "Test room",
                 "Test description",
+                null,
                 LocalDateTime.now(),
                 RoomStatus.STARTED,
                 ownerId,
@@ -355,6 +358,7 @@ class RoomControllerTest {
                 "ABC123",
                 "Test room",
                 "Test description",
+                null,
                 LocalDateTime.now(),
                 RoomStatus.CLOSED,
                 ownerId,
@@ -368,6 +372,67 @@ class RoomControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CLOSED"))
                 .andExpect(jsonPath("$.participantCount").value(2));
+    }
+
+    @Test
+    void updateRoomInformationReturnsUpdatedDetails() throws Exception {
+        RoomResponse response = new RoomResponse(
+                UUID.randomUUID(),
+                "ABC123",
+                "Test room",
+                "Beschrijving",
+                "Voorgeschiedenis",
+                LocalDateTime.now(),
+                RoomStatus.OPEN,
+                ownerId,
+                2
+        );
+
+        when(roomService.updateRoomInformation(
+                "ABC123",
+                ownerId,
+                "Beschrijving",
+                "Voorgeschiedenis"
+        )).thenReturn(response);
+
+        mockMvc.perform(patch("/api/rooms/ABC123/details")
+                        .with(jwt().jwt(jwt -> jwt
+                                .subject(ownerId.toString())
+                                .claim("role", "LECTOR")))
+                        .with(csrf())
+                        .contentType("application/json")
+                        .content("""
+                                {
+                                    "description": "Beschrijving",
+                                    "preHistory": "Voorgeschiedenis"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.description").value("Beschrijving"))
+                .andExpect(jsonPath("$.preHistory").value("Voorgeschiedenis"));
+
+        verify(roomService).updateRoomInformation(
+                "ABC123",
+                ownerId,
+                "Beschrijving",
+                "Voorgeschiedenis"
+        );
+    }
+
+    @Test
+    void updateRoomInformationRejectsValuesOverTheMaximumLength() throws Exception {
+        String tooLong = "a".repeat(1001);
+
+        mockMvc.perform(patch("/api/rooms/ABC123/details")
+                        .with(jwt().jwt(jwt -> jwt
+                                .subject(ownerId.toString())
+                                .claim("role", "LECTOR")))
+                        .with(csrf())
+                        .contentType("application/json")
+                        .content("{\"description\":\"" + tooLong + "\"}"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(roomService);
     }
 
     @Test

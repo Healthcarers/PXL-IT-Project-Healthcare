@@ -116,12 +116,24 @@ export const useAdminStore = defineStore("admin", () => {
     }
   }
 
-  async function fetchAccounts() {
+  async function fetchAccounts(filters?: { search?: string; role?: ApiRole }) {
     usersLoading.value = true;
     usersError.value = null;
 
     try {
-      const res = await api.get<AdminAccountResponse[]>("/admin/accounts");
+      const params: { search?: string; role?: ApiRole } = {};
+      const trimmedSearch = filters?.search?.trim();
+      if (trimmedSearch) {
+        params.search = trimmedSearch;
+      }
+      if (filters?.role) {
+        params.role = filters.role;
+      }
+
+      const res =
+        Object.keys(params).length > 0
+          ? await api.get<AdminAccountResponse[]>("/admin/accounts", { params })
+          : await api.get<AdminAccountResponse[]>("/admin/accounts");
       users.value = res.data.map((account) => ({
         ...account,
         role: roleLabels[account.role],

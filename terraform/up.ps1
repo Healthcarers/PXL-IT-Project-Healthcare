@@ -129,14 +129,18 @@ $user         = terraform output -raw user 2>$null
 $kvName       = terraform output -raw key_vault_name 2>$null
 $aiName       = terraform output -raw application_insights_name 2>$null
 $acrNameOut   = terraform output -raw acr_name 2>$null
-$dashboardUrl = terraform output -raw dashboard_url 2>$null
+$dashboardLoadUrl         = terraform output -raw dashboard_load_scaling_url 2>$null
+$dashboardAvailabilityUrl = terraform output -raw dashboard_availability_security_url 2>$null
+$dashboardComputeUrl      = terraform output -raw dashboard_compute_database_url 2>$null
 
 Write-Host "`n==========================================================" -ForegroundColor Green
 Write-Host "  PXL HEALTHCARE INFRASTRUCTURE READY!                    " -ForegroundColor Green
 Write-Host "==========================================================" -ForegroundColor Green
 
 Write-Host "Web App URL:       $webUrl" -ForegroundColor Cyan
-Write-Host "Dashboard URL:     $dashboardUrl" -ForegroundColor Cyan
+Write-Host "Dashboard 1 (Load): $dashboardLoadUrl" -ForegroundColor Cyan
+Write-Host "Dashboard 2 (Avail): $dashboardAvailabilityUrl" -ForegroundColor Cyan
+Write-Host "Dashboard 3 (DB):  $dashboardComputeUrl" -ForegroundColor Cyan
 Write-Host "Container Reg:     $acrNameOut" -ForegroundColor Yellow
 Write-Host "API (Internal):    $apiInternal" -ForegroundColor Yellow
 Write-Host "Database Host:     $hostName" -ForegroundColor Yellow

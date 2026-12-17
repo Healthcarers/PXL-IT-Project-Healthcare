@@ -16,6 +16,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Locale;
 
 @RequiredArgsConstructor
 @Service
@@ -36,8 +37,16 @@ public class AdminService {
 
     @PreAuthorize("hasRole('ADMIN')")
     public List<AdminAccountResponse> getAccounts() {
+        return getAccounts(null, null);
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    public List<AdminAccountResponse> getAccounts(String search, Role role) {
+        String normalizedSearch = search == null ? "" : search.trim().toLowerCase(Locale.ROOT);
         return personRepo.findAll().stream()
                 .filter(person -> person.getRole() != Role.ADMIN)
+                .filter(person -> role == null || person.getRole() == role)
+                .filter(person -> matchesSearch(person, normalizedSearch))
                 .map(person -> new AdminAccountResponse(
                         person.getId(),
                         person.getFirstname(),
@@ -47,6 +56,20 @@ public class AdminService {
                         person.getCreatedAt()
                 ))
                 .toList();
+    }
+
+    private static boolean matchesSearch(Person person, String normalizedSearch) {
+        if (normalizedSearch.isEmpty()) {
+            return true;
+        }
+        String first = person.getFirstname() == null ? "" : person.getFirstname().toLowerCase(Locale.ROOT);
+        String last = person.getLastname() == null ? "" : person.getLastname().toLowerCase(Locale.ROOT);
+        String fullName = (first + " " + last).trim();
+        String email = person.getEmail() == null ? "" : person.getEmail().toLowerCase(Locale.ROOT);
+        return first.contains(normalizedSearch)
+                || last.contains(normalizedSearch)
+                || fullName.contains(normalizedSearch)
+                || email.contains(normalizedSearch);
     }
 
     //TODO moet in securityFilterChain gedaan worden

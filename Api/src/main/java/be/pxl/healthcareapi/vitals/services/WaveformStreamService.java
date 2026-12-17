@@ -1,6 +1,8 @@
 package be.pxl.healthcareapi.vitals.services;
 
 import be.pxl.healthcareapi.vitals.domein.VitalsSnapshot;
+import be.pxl.healthcareapi.vitals.domein.rhythm.BeatTimeline;
+import be.pxl.healthcareapi.vitals.domein.rhythm.RhythmType;
 import be.pxl.healthcareapi.vitals.domein.waveforms.WaveformSource;
 import be.pxl.healthcareapi.vitals.repository.VitalsRepository;
 import be.pxl.healthcareapi.room.services.RoomSimulationOperations;
@@ -24,8 +26,11 @@ public class WaveformStreamService {
     private final List<WaveformStream> streams;
     private final LongSupplier nanoClock;
     private final long startNanos;
+    private record RoomStream(List<WaveformStream> channels, BeatTimeline beats) {}
+
     private final RoomSimulationOperations simulations;
-    private final Map<String, List<WaveformStream>> roomStreams = new HashMap<>();
+    private final Map<String, RoomStream> roomStreams = new HashMap<>();
+    private final BeatTimeline globalBeats = new BeatTimeline(42L);
 
     @Autowired
     public WaveformStreamService(List<WaveformSource> sources,
@@ -64,17 +69,23 @@ public class WaveformStreamService {
     public void publishTick() {
         VitalsSnapshot vitals = vitalsRepository.current();
         double elapsedSec = (nanoClock.getAsLong() - startNanos) / 1e9;
-        publisher.publish(streams, vitals, elapsedSec, "/topic/waveform/");
+        publisher.publish(streams, vitals, RhythmType.SINUS, globalBeats, elapsedSec, "/topic/waveform/");
 
-        var roomVitals = simulations.streamingSnapshots();
-        roomStreams.keySet().retainAll(roomVitals.keySet());
-        roomVitals.forEach((code, snapshot) -> {
-            var channels = roomStreams.computeIfAbsent(code, ignored -> streams.stream().map(stream -> {
-                var channel = new WaveformStream(stream.source());
-                channel.startAt((long) (elapsedSec * stream.source().sampleRate()));
-                return channel;
-            }).toList());
-            publisher.publish(channels, snapshot, elapsedSec, "/topic/rooms/" + code + "/waveform/");
+        var roomStates = simulations.streamingStates();
+        roomStreams.keySet().retainAll(roomStates.keySet());
+        roomStates.forEach((code, state) -> {
+            RoomStream roomStream = roomStreams.computeIfAbsent(code, ignored -> {
+                List<WaveformStream> channels = streams.stream().map(stream -> {
+                    var channel = new WaveformStream(stream.source());
+                    channel.startAt((long) (elapsedSec * stream.source().sampleRate()));
+                    return channel;
+                }).toList();
+                BeatTimeline roomBeats = new BeatTimeline(42L);
+                roomBeats.startAt(elapsedSec * 1000.0);
+                return new RoomStream(channels, roomBeats);
+            });
+            publisher.publish(roomStream.channels(), state.vitals(), state.rhythm(), roomStream.beats(),
+                    elapsedSec, "/topic/rooms/" + code + "/waveform/");
         });
     }
 

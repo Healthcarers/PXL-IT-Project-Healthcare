@@ -31,6 +31,7 @@ const mockRoom: Room = {
   code: "ABC123",
   name: "Testroom",
   description: "Testbeschrijving",
+  preHistory: "Voorgeschiedenis patiënt",
   createdAt: "2026-11-13T10:00:00",
   status: "OPEN",
   ownerId: "host-1",
@@ -139,6 +140,7 @@ describe("RoomView", () => {
     expect(wrapper.text()).toContain("Testroom");
     expect(wrapper.text()).toContain("ABC123");
     expect(wrapper.text()).toContain("Testbeschrijving");
+    expect(wrapper.text()).toContain("Voorgeschiedenis patiënt");
     expect(wrapper.text()).toContain("Ada Lovelace");
     expect(wrapper.text()).toContain("Alan Turing");
     expect(wrapper.text()).toContain("Wacht op deelnemers");

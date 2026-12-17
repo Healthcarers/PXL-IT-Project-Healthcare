@@ -59,6 +59,17 @@ describe("AdminStore", () => {
     expect(store.usersError).toBeNull();
   });
 
+  it("geeft zoek- en rolfilter mee aan /admin/accounts wanneer opgegeven", async () => {
+    const getSpy = vi.spyOn(api, "get").mockResolvedValue({ data: [] });
+    const store = useAdminStore();
+
+    await store.fetchAccounts({ search: "  ada  ", role: "CURSIST" });
+
+    expect(getSpy).toHaveBeenCalledWith("/admin/accounts", {
+      params: { search: "ada", role: "CURSIST" },
+    });
+  });
+
   it("haalt live statistieken op en zet de loading-status terug", async () => {
     const stats = { totalAccounts: 10, lectoren: 3, cursisten: 6 };
     const getSpy = vi.spyOn(api, "get").mockResolvedValue({ data: stats });

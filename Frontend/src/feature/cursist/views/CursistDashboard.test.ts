@@ -110,6 +110,7 @@ describe("CursistDashboard.vue", () => {
       code: "RM42",
       name: "Spoed",
       description: null,
+      preHistory: null,
       status: "STARTED",
       ownerId: "host-1",
       createdAt: "2026-12-03T12:00:00",

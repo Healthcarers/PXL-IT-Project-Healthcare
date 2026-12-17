@@ -13,7 +13,7 @@ class AuthCookieServiceTests {
 
     @BeforeEach
     void setUp() {
-        authCookieService = new AuthCookieService();
+        authCookieService = new AuthCookieService(false);
     }
 
     @Test
@@ -52,5 +52,19 @@ class AuthCookieServiceTests {
         assertEquals("Lax", cookie.getSameSite());
         assertEquals("/api/auth", cookie.getPath());
         assertEquals(2592000, cookie.getMaxAge().getSeconds());
+    }
+    
+    @Test
+    void createAccessAndRefreshCookie_shouldBeSecure_whenEnabled() {
+        // Arrange
+        AuthCookieService secureService = new AuthCookieService(true);
+
+        // Act
+        ResponseCookie accessCookie = secureService.createAccessCookie("test-access-token");
+        ResponseCookie refreshCookie = secureService.createRefreshCookie("test-refresh-token");
+
+        // Assert
+        assertTrue(accessCookie.isSecure());
+        assertTrue(refreshCookie.isSecure());
     }
 }

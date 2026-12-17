@@ -9,6 +9,7 @@ const mockRoom: Room = {
   code: 'ABC123',
   name: 'Testroom',
   description: 'Een testroom',
+  preHistory: null,
   createdAt: '2026-11-13T10:00:00',
   status: 'OPEN',
   ownerId: 'user-1',

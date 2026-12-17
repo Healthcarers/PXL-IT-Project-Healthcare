@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import { useChannelActive } from "../../../websocket/useChannelActive.ts";
 import { useVitals } from "../../vitals/composable/useVitals";
+import { formatTemperature } from "../../vitals/composable/formatMonitorVital.ts";
 import MonitorCard from "./MonitorCard.vue";
 
 const props = withDefaults(defineProps<{ preview?: boolean }>(), {
@@ -42,11 +43,7 @@ function handleToggle() {
           { 'opacity-[0.35]': !isActive },
         ]"
       >
-        {{
-          isActive && vitals?.temperature != null
-            ? vitals.temperature.toFixed(1)
-            : "--"
-        }}
+        {{ isActive ? formatTemperature(vitals?.temperature) : "--" }}
       </span>
     </div>
   </MonitorCard>

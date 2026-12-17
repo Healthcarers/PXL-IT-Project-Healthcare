@@ -47,12 +47,12 @@ describe('TemperatureCard', () => {
     receive(initial)
     await nextTick()
 
-    expect(wrapper.text()).not.toContain('38.2')
+    expect(wrapper.text()).not.toContain('38.0')
     expect(button.attributes('aria-pressed')).toBe('false')
 
     await button.trigger('click')
 
-    expect(wrapper.text()).toContain('38.2')
+    expect(wrapper.text()).toContain('38.0')
     expect(button.attributes('aria-pressed')).toBe('true')
     expect(wrapper.text()).toContain('°C')
 
@@ -77,13 +77,13 @@ describe('TemperatureCard', () => {
     receive(initial)
     await nextTick()
 
-    expect(wrapper.text()).toContain('38.2')
+    expect(wrapper.text()).toContain('38.0')
     expect(wrapper.find('[role="button"]').exists()).toBe(false)
 
     wrapper.unmount()
   })
 
-  it('formats whole temperatures with one decimal place', async () => {
+  it('formats whole temperatures with .0 and ramps strictly in 0.5 steps', async () => {
     const wrapper = mount(TemperatureCard)
     const button = wrapper.get('[role="button"]')
 
@@ -91,8 +91,23 @@ describe('TemperatureCard', () => {
 
     stubs.state.receive!({ ...initial, temperature: 36 })
     await nextTick()
-
     expect(wrapper.text()).toContain('36.0')
+
+    stubs.state.receive!({ ...initial, temperature: 36.52 })
+    await nextTick()
+    expect(wrapper.text()).toContain('36.5')
+
+    stubs.state.receive!({ ...initial, temperature: 36.74 })
+    await nextTick()
+    expect(wrapper.text()).toContain('36.5')
+
+    stubs.state.receive!({ ...initial, temperature: 36.76 })
+    await nextTick()
+    expect(wrapper.text()).toContain('37.0')
+
+    stubs.state.receive!({ ...initial, temperature: 37.26 })
+    await nextTick()
+    expect(wrapper.text()).toContain('37.5')
 
     await button.trigger('click')
 

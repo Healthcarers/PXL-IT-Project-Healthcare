@@ -5,6 +5,7 @@ import be.pxl.healthcareapi.exception.BadRequestException;
 import be.pxl.healthcareapi.scenario.services.ScenarioService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
@@ -43,6 +44,12 @@ public class ScenarioController {
         return scenarioService.updateDraft(scenarioId, request);
     }
 
+    @PostMapping("/{scenarioId}/feedback-items")
+    public ScenarioDto.Details addFeedbackItem(@PathVariable UUID scenarioId,
+                                               @Valid @RequestBody ScenarioDto.AddFeedbackItem request) {
+        return scenarioService.addFeedbackItem(scenarioId, request);
+    }
+
     @DeleteMapping("/{scenarioId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable UUID scenarioId) {
@@ -60,6 +67,15 @@ public class ScenarioController {
     public ScenarioDto.Evaluation getEvaluation(@PathVariable UUID scenarioId, @PathVariable UUID evaluationId,
                                                 @AuthenticationPrincipal Jwt jwt) {
         return scenarioService.getEvaluation(scenarioId, evaluationId, evaluatorId(jwt));
+    }
+
+    @GetMapping("/{scenarioId}/evaluations/participant")
+    public ResponseEntity<ScenarioDto.Evaluation> getEvaluationForParticipant(
+            @PathVariable UUID scenarioId, @AuthenticationPrincipal Jwt jwt,
+            @RequestParam String roomCode, @RequestParam UUID participantId) {
+        return scenarioService.getEvaluationForParticipant(scenarioId, evaluatorId(jwt), roomCode, participantId)
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     private static UUID evaluatorId(Jwt jwt) {

@@ -84,10 +84,13 @@ public class Etco2Source implements WaveformSource {
         double plateauStart = e * (1 - PLATEAU_SLOPE);
         double t = Math.clamp((p - PLATEAU_START) / (DOWNSTROKE_START - PLATEAU_START), 0, 1);
 
-        int beatsPerBreath = Math.max(1, (int) Math.round(v.heartRate() / v.respRate()));
-        double ripple = CARDIOGENIC_MMHG
-                * Math.sin(2 * Math.PI * beatsPerBreath * p)
-                * Math.sin(Math.PI * t);
+        double ripple = 0.0;
+        if (v.heartRate() > 0) {
+            double beatsPerBreath = v.heartRate() / v.respRate();
+            ripple = CARDIOGENIC_MMHG
+                    * Math.sin(2 * Math.PI * beatsPerBreath * p)
+                    * Math.sin(Math.PI * t);
+        }
 
         double value = plateauStart + (e - plateauStart) * t + ripple;
         return Math.clamp(value, 0.0, e);

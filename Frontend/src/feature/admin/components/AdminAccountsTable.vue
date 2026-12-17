@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import type { AdminUser, Role } from "../types/admin.ts";
 import AdminModuleSlot from "./AdminModuleSlot.vue";
 
-defineProps<{
+const props = defineProps<{
   users: AdminUser[];
   highlightedUserId?: string | null;
 }>();
@@ -13,11 +13,41 @@ const emit = defineEmits<{
   deleteUser: [userId: string];
 }>();
 
+const searchQuery = ref("");
+const selectedRole = ref<"" | "Cursist" | "Lector">("");
 const editingUserId = ref<string | null>(null);
 const pendingRole = ref<Role>("Cursist");
 const confirmDeleteId = ref<string | null>(null);
 
 const availableRoles: Role[] = ["Cursist", "Lector"];
+
+const hasActiveFilters = computed(
+  () => searchQuery.value.trim().length > 0 || selectedRole.value !== "",
+);
+
+const filteredUsers = computed(() => {
+  const normalizedQuery = searchQuery.value.trim().toLowerCase();
+  return props.users.filter((user) => {
+    if (selectedRole.value && user.role !== selectedRole.value) {
+      return false;
+    }
+    if (!normalizedQuery) {
+      return true;
+    }
+    const fullName = `${user.firstname} ${user.lastname}`.toLowerCase();
+    return (
+      user.firstname.toLowerCase().includes(normalizedQuery) ||
+      user.lastname.toLowerCase().includes(normalizedQuery) ||
+      fullName.includes(normalizedQuery) ||
+      user.email.toLowerCase().includes(normalizedQuery)
+    );
+  });
+});
+
+function resetFilters() {
+  searchQuery.value = "";
+  selectedRole.value = "";
+}
 
 function startRoleEdit(user: AdminUser) {
   if (user.role === "Admin") {
@@ -70,7 +100,49 @@ const actionButtonClass =
 
 <template>
   <AdminModuleSlot title="Recente accounts">
-    <div v-if="users.length > 0" class="overflow-x-auto">
+    <template #actions>
+      <div class="flex flex-wrap items-center gap-2">
+        <label for="admin-accounts-search" class="sr-only">
+          Zoek accounts op naam of e-mailadres
+        </label>
+        <input
+          id="admin-accounts-search"
+          v-model="searchQuery"
+          type="search"
+          placeholder="Zoek op naam of e-mailadres..."
+          class="font-body w-full rounded-full border border-pxl-black/30 bg-pxl-white px-4 py-1.5 text-xs text-pxl-black placeholder:text-pxl-black/45 outline-none transition focus:border-pxl-gold focus:ring-2 focus:ring-pxl-gold/40 sm:w-64"
+        />
+
+        <label for="admin-accounts-role-filter" class="sr-only">
+          Filter op rol
+        </label>
+        <select
+          id="admin-accounts-role-filter"
+          v-model="selectedRole"
+          class="font-body cursor-pointer rounded-full border border-pxl-black/30 bg-pxl-white px-3.5 py-1.5 text-xs font-medium text-pxl-black outline-none transition focus:border-pxl-gold focus:ring-2 focus:ring-pxl-gold/40"
+        >
+          <option value="">Alle rollen</option>
+          <option
+            v-for="roleOption in availableRoles"
+            :key="roleOption"
+            :value="roleOption"
+          >
+            {{ roleOption }}
+          </option>
+        </select>
+
+        <button
+          v-if="hasActiveFilters"
+          type="button"
+          :class="secondaryButtonClass"
+          @click="resetFilters"
+        >
+          Filters wissen
+        </button>
+      </div>
+    </template>
+
+    <div v-if="filteredUsers.length > 0" class="overflow-x-auto">
       <table
         aria-label="Recente accounts"
         class="font-body w-full border-collapse text-left text-sm"
@@ -89,7 +161,7 @@ const actionButtonClass =
 
         <tbody class="divide-y divide-pxl-black/10">
           <tr
-            v-for="user in users"
+            v-for="user in filteredUsers"
             :key="user.id"
             :class="[
               'transition',
@@ -215,11 +287,15 @@ const actionButtonClass =
 
     <div v-else class="border-t border-pxl-black/10 px-6 py-10 text-center">
       <p class="font-heading text-base text-pxl-black">
-        Geen accounts beschikbaar
+        Geen accounts gevonden
       </p>
 
       <p class="font-body mt-1 text-xs italic text-pxl-black/60">
-        Er zijn momenteel geen recente accounts om weer te geven.
+        {{
+          hasActiveFilters
+            ? "Geen accounts komen overeen met de huidige zoekopdracht of rolfilter."
+            : "Er zijn momenteel geen recente accounts om weer te geven."
+        }}
       </p>
     </div>
   </AdminModuleSlot>

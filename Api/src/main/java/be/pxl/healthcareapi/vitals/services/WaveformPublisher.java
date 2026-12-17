@@ -1,6 +1,8 @@
 package be.pxl.healthcareapi.vitals.services;
 
 import be.pxl.healthcareapi.vitals.domein.VitalsSnapshot;
+import be.pxl.healthcareapi.vitals.domein.rhythm.BeatTimeline;
+import be.pxl.healthcareapi.vitals.domein.rhythm.RhythmType;
 import be.pxl.healthcareapi.vitals.dto.WaveformChunk;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
@@ -16,7 +18,8 @@ final class WaveformPublisher {
         this.messaging = messaging;
     }
 
-    void publish(List<WaveformStream> streams, VitalsSnapshot vitals, double elapsedSec, String topic) {
+    void publish(List<WaveformStream> streams, VitalsSnapshot vitals, RhythmType rhythm,
+                 BeatTimeline beats, double elapsedSec, String topic) {
         for (WaveformStream stream : streams) {
             long due = (long) (elapsedSec * stream.source().sampleRate()) - stream.nextIndex();
             int count = (int) Math.min(due, MAX_BATCH);
@@ -24,7 +27,9 @@ final class WaveformPublisher {
 
             long start = stream.nextIndex();
             double[] samples = new double[count];
-            for (int i = 0; i < count; i++) samples[i] = stream.nextSample(vitals);
+            for (int i = 0; i < count; i++) {
+                samples[i] = stream.nextSample(vitals, rhythm, beats);
+            }
             messaging.convertAndSend(topic + stream.source().channel(),
                     new WaveformChunk(stream.source().channel(), start, stream.source().sampleRate(), samples));
         }
