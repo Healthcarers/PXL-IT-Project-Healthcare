@@ -9,9 +9,11 @@ const props = withDefaults(
     modelValue: number;
     roomCode: string;
     horizontal?: boolean;
+    outOfRange?: boolean;
   }>(),
   {
     horizontal: false,
+    outOfRange: false,
   },
 );
 
@@ -23,7 +25,10 @@ const emit = defineEmits<{
 const bounds = PARAMETER_BOUNDS.temperature;
 
 const isOutOfRange = computed(
-  () => props.modelValue < bounds.min || props.modelValue > bounds.max,
+  () =>
+    props.outOfRange ||
+    props.modelValue < bounds.min ||
+    props.modelValue > bounds.max,
 );
 
 const displayValue = computed(() =>

@@ -11,8 +11,9 @@ const props = withDefaults(
     diastolic: number;
     roomCode: string;
     horizontal?: boolean;
+    outOfRange?: boolean;
   }>(),
-  { horizontal: false },
+  { horizontal: false, outOfRange: false },
 );
 const emit = defineEmits<{
   "update:systolic": [value: number];
@@ -27,6 +28,7 @@ const activeValue = computed(() =>
 );
 const isOutOfRange = computed(
   () =>
+    props.outOfRange ||
     props.systolic < bounds.min ||
     props.systolic > bounds.max ||
     props.diastolic < bounds.min ||
