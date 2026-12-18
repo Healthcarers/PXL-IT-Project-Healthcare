@@ -110,4 +110,14 @@ describe("TemperatureControlComponent", () => {
     expect(wrapper.emitted("out-of-range")).toHaveLength(1);
     expect(changeParameters).not.toHaveBeenCalled();
   });
+
+  it("shows a red border when the parent flags an out-of-range attempt", () => {
+    const wrapper = mount(TemperatureControlComponent, {
+      props: { modelValue: 45, roomCode: "ROOM42", outOfRange: true },
+    });
+
+    expect(wrapper.get('[aria-label="Temperatuur"]').classes()).toContain(
+      "border-[#ef4444]",
+    );
+  });
 });

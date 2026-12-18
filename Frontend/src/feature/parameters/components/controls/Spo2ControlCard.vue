@@ -10,6 +10,7 @@ const props = withDefaults(
     modelValue: number;
     roomCode: string;
     horizontal?: boolean;
+    outOfRange?: boolean;
   }>(),
   {
     horizontal: false,
@@ -26,7 +27,10 @@ const bounds = PARAMETER_BOUNDS.spo2;
 const COLOR = "#38bdf8";
 
 const isOutOfRange = computed(
-  () => props.modelValue < bounds.min || props.modelValue > bounds.max,
+  () =>
+    props.outOfRange ||
+    props.modelValue < bounds.min ||
+    props.modelValue > bounds.max,
 );
 
 async function handleChange(spo2: number) {

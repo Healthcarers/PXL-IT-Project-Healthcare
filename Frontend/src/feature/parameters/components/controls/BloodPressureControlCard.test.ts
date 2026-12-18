@@ -88,4 +88,27 @@ describe("BloodPressureControlCard", () => {
     expect(wrapper.emitted("out-of-range")).toHaveLength(1);
     expect(changeParameters).not.toHaveBeenCalled();
   });
+
+  it("shows a red border when the parent flags an out-of-range attempt", () => {
+    const wrapper = mount(BloodPressureControlCard, {
+      props: {
+        systolic: 300,
+        diastolic: 80,
+        roomCode: "ROOM42",
+        outOfRange: true,
+      },
+    });
+
+    expect(wrapper.get('[aria-label="Bloeddruk"]').classes()).toContain(
+      "border-[#ef4444]",
+    );
+  });
+
+  it("has no red border for a valid value without an out-of-range attempt", () => {
+    const wrapper = mountCard(300, 80);
+
+    expect(wrapper.get('[aria-label="Bloeddruk"]').classes()).not.toContain(
+      "border-[#ef4444]",
+    );
+  });
 });
