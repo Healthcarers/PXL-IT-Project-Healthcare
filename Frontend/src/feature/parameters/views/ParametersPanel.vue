@@ -178,6 +178,7 @@ function updateParam<K extends keyof Parameters>(
         :systolic="props.parameters.sysIbp"
         :diastolic="props.parameters.diasIbp"
         :horizontal="expanded"
+        :out-of-range="outOfRangeKey === 'sysIbp'"
         @update:systolic="updateParam('sysIbp', $event)"
         @update:diastolic="updateParam('diasIbp', $event)"
         @out-of-range="handleOutOfRange('sysIbp')"

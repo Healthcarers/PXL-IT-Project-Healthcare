@@ -25,13 +25,13 @@ export interface ParameterBounds {
 
 const BP_BOUNDS: ParameterBounds = {
   min: 0,
-  max: 200,
+  max: 300,
   step: 1,
   unit: "mmHg",
-  rangeLabel: "BP · 0–200",
-  outOfRangeLabel: "buiten bereik 0–200",
+  rangeLabel: "BP · 0–300",
+  outOfRangeLabel: "buiten bereik 0–300",
   errorMessage:
-    "De bloeddruk moet tussen 0 en 200 mmHg liggen. De waarde is niet doorgestuurd naar de cursisten.",
+    "De bloeddruk moet tussen 0 en 300 mmHg liggen. De waarde is niet doorgestuurd naar de cursisten.",
 };
 
 export const PARAMETER_BOUNDS: Record<ParameterKey, ParameterBounds> = {
@@ -78,14 +78,14 @@ export const PARAMETER_BOUNDS: Record<ParameterKey, ParameterBounds> = {
       "De ademhalingsfrequentie moet tussen 0 en 60 /min liggen. De waarde is niet doorgestuurd naar de cursisten.",
   },
   temperature: {
-    min: 30.0,
-    max: 43.0,
+    min: 20.0,
+    max: 45.0,
     step: 0.5,
     unit: "°C",
     rangeLabel: "stap 0,5 °C",
-    outOfRangeLabel: "buiten bereik 30,0–43,0",
+    outOfRangeLabel: "buiten bereik 20,0–45,0",
     errorMessage:
-      "De temperatuur moet tussen 30,0 en 43,0 °C liggen. De waarde is niet doorgestuurd naar de cursisten.",
+      "De temperatuur moet tussen 20,0 en 45,0 °C liggen. De waarde is niet doorgestuurd naar de cursisten.",
   },
 };
 
