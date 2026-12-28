@@ -13,13 +13,19 @@ export const useAuthStore = defineStore("auth", () => {
   const error = ref<string | null>(null);
   const person = ref<Person | null>(null);
 
-  let personRegistration = ref<PersonRegistration>({
+  const emptyPersonRegistration = (): PersonRegistration => ({
     firstname: "",
     lastname: "",
     email: "",
     password: "",
     passwordRepeated: "",
   });
+
+  let personRegistration = ref<PersonRegistration>(emptyPersonRegistration());
+
+  function resetPersonRegistration() {
+    personRegistration.value = emptyPersonRegistration();
+  }
 
   async function registerPerson() {
     loading.value = true;
@@ -28,6 +34,7 @@ export const useAuthStore = defineStore("auth", () => {
     try {
       const url = `${API_BASE_URL}/auth/register`;
       const res = await axios.post(url, personRegistration.value);
+      resetPersonRegistration();
 
       return res.data;
     } catch (err: unknown) {

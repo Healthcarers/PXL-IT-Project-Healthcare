@@ -33,12 +33,58 @@ describe("Authstore", () => {
       await expect(store.registerPerson()).resolves.toBe(response);
 
       // Assert
-      expect(post).toHaveBeenCalledWith(
-        `${API_BASE_URL}/auth/register`,
-        store.personRegistration,
-      );
+      expect(post).toHaveBeenCalledWith(`${API_BASE_URL}/auth/register`, {
+        firstname: "test",
+        lastname: "testje",
+        email: "test@example.com",
+        password: "password123",
+        passwordRepeated: "password123",
+      });
       expect(store.error).toBeNull();
       expect(store.loading).toBe(false);
+    });
+
+    it("maakt het registratieformulier leeg na een geslaagde registratie", async () => {
+      // Arrange
+      vi.spyOn(axios, "post").mockResolvedValue({
+        data: { message: "Account registered" },
+      });
+      const store = useAuthStore();
+      store.personRegistration.firstname = "test";
+      store.personRegistration.lastname = "testje";
+      store.personRegistration.email = "test@example.com";
+      store.personRegistration.password = "password123";
+      store.personRegistration.passwordRepeated = "password123";
+
+      // Act
+      await store.registerPerson();
+
+      // Assert
+      expect(store.personRegistration).toEqual({
+        firstname: "",
+        lastname: "",
+        email: "",
+        password: "",
+        passwordRepeated: "",
+      });
+    });
+
+    it("behoudt de ingevulde gegevens wanneer de registratie mislukt", async () => {
+      // Arrange
+      vi.spyOn(axios, "post").mockRejectedValue({
+        isAxiosError: true,
+        response: { status: 409, data: { message: "Bestaat al" } },
+      });
+      const store = useAuthStore();
+      store.personRegistration.firstname = "test";
+      store.personRegistration.email = "test@example.com";
+
+      // Act
+      await store.registerPerson();
+
+      // Assert
+      expect(store.personRegistration.firstname).toBe("test");
+      expect(store.personRegistration.email).toBe("test@example.com");
     });
 
     it.each([
