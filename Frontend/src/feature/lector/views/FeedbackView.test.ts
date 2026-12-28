@@ -404,7 +404,7 @@ describe("FeedbackView.vue", () => {
       .get('[aria-label="Behaald: Juiste ritme herkend"]')
       .trigger("click");
     await wrapper
-      .get('[aria-label="Feedbackitems aanpassen"]')
+      .get('[aria-label="Feedbackitems toevoegen"]')
       .trigger("click");
     await wrapper
       .get('[aria-label="Nieuw feedbackitem"]')
@@ -442,7 +442,7 @@ describe("FeedbackView.vue", () => {
     const wrapper = mount(FeedbackView, { props: { code: "48K7QX" } });
     await flushPromises();
     await wrapper
-      .get('[aria-label="Feedbackitems aanpassen"]')
+      .get('[aria-label="Feedbackitems toevoegen"]')
       .trigger("click");
     await wrapper
       .get('[aria-label="Nieuw feedbackitem"]')
