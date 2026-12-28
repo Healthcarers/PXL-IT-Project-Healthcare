@@ -20,6 +20,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -84,7 +85,7 @@ class AuthServiceTests {
         LoginRequest request = new LoginRequest("test@email.com", "testpass");
         UUID personId = UUID.randomUUID();
         Person person = mock(Person.class);
-        when(personRepo.getPersonByEmail(request.email())).thenReturn(Optional.of(person));
+        when(personRepo.getPersonByEmailIgnoreCase(request.email())).thenReturn(Optional.of(person));
         when(person.getPassword()).thenReturn("hashed-password");
         when(person.getId()).thenReturn(personId);
         when(person.getRole()).thenReturn(Role.CURSIST);
@@ -106,7 +107,7 @@ class AuthServiceTests {
     void login_shouldThrowWhenPersonDoesNotExist() {
         // Arrange
         LoginRequest request = new LoginRequest("missing@email.com", "testpass");
-        when(personRepo.getPersonByEmail(request.email())).thenReturn(Optional.empty());
+        when(personRepo.getPersonByEmailIgnoreCase(request.email())).thenReturn(Optional.empty());
 
         // Act
         BadRequestException exception = assertThrows(
@@ -124,7 +125,7 @@ class AuthServiceTests {
         // Arrange
         LoginRequest request = new LoginRequest("test@email.com", "wrong-password");
         Person person = mock(Person.class);
-        when(personRepo.getPersonByEmail(request.email())).thenReturn(Optional.of(person));
+        when(personRepo.getPersonByEmailIgnoreCase(request.email())).thenReturn(Optional.of(person));
         when(person.getPassword()).thenReturn("hashed-password");
         when(passwordEncoder.matches(request.password(), "hashed-password")).thenReturn(false);
 
@@ -137,6 +138,59 @@ class AuthServiceTests {
         // Assert
         assertEquals("Login gegevens zijn niet correct", exception.getMessage());
         verifyNoInteractions(jwtService, refreshTokenService);
+    }
+
+    @Test
+    void registerUser_shouldStoreEmailInLowerCaseWithoutSurroundingSpaces() {
+        // Arrange
+        RegisterRequest request = new RegisterRequest(
+                "test", "user", "  Test.User@Email.COM ", "testpass", "testpass"
+        );
+        when(passwordEncoder.encode(request.password())).thenReturn("hashed-password");
+        ArgumentCaptor<Person> personCaptor = ArgumentCaptor.forClass(Person.class);
+
+        // Act
+        authService.registerUser(request);
+
+        // Assert
+        verify(personRepo).save(personCaptor.capture());
+        assertEquals("test.user@email.com", personCaptor.getValue().getEmail());
+    }
+
+    @Test
+    void registerUser_shouldThrowWhenEmailAlreadyExistsWithOtherCase() {
+        // Arrange
+        RegisterRequest request = new RegisterRequest(
+                "test", "user", "TEST@email.com", "testpass", "testpass"
+        );
+        when(personRepo.existsByEmailIgnoreCase("test@email.com")).thenReturn(true);
+
+        // Act + Assert
+        assertThrows(DataIntegrityViolationException.class, () -> authService.registerUser(request));
+        verify(personRepo, never()).save(any());
+        verifyNoInteractions(passwordEncoder);
+    }
+
+    @Test
+    void login_shouldFindPersonRegardlessOfEmailCase() {
+        // Arrange
+        LoginRequest request = new LoginRequest(" Test@Email.COM ", "testpass");
+        UUID personId = UUID.randomUUID();
+        Person person = mock(Person.class);
+        when(personRepo.getPersonByEmailIgnoreCase("test@email.com")).thenReturn(Optional.of(person));
+        when(person.getPassword()).thenReturn("hashed-password");
+        when(person.getId()).thenReturn(personId);
+        when(person.getRole()).thenReturn(Role.CURSIST);
+        when(passwordEncoder.matches(request.password(), "hashed-password")).thenReturn(true);
+        when(jwtService.generateToken(personId, Role.CURSIST)).thenReturn("access-token");
+        when(refreshTokenService.createRefreshToken(person)).thenReturn("refresh-token");
+
+        // Act
+        TokenPair tokens = authService.login(request);
+
+        // Assert
+        assertEquals(new TokenPair("access-token", "refresh-token"), tokens);
+        verify(personRepo).getPersonByEmailIgnoreCase("test@email.com");
     }
 
     @Test
