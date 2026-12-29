@@ -1,6 +1,10 @@
 import type { VitalsResponse } from "../../vitals/type/vitals";
 
 export type RoomStatus = "OPEN" | "STARTED" | "CLOSED";
+export type MonitorLayout =
+  | "STANDARD_4_GRAPHS"
+  | "THREE_GRAPHS"
+  | "MONITOR_WITH_CONTROLS";
 
 export interface RoomScenario {
   id: string;

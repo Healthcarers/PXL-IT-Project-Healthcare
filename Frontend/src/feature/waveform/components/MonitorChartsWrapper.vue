@@ -7,9 +7,11 @@ import SpO2Panel from './SpO2Panel.vue'
 withDefaults(defineProps<{
   showDefibrillator?: boolean
   preview?: boolean
+  graphCount?: 3 | 4
 }>(), {
   showDefibrillator: false,
   preview: false,
+  graphCount: 4,
 })
 </script>
 
@@ -25,7 +27,12 @@ withDefaults(defineProps<{
     >
       <SpO2Panel :preview="preview" :paused="showDefibrillator" class="flex-1" />
       <Etco2Panel :preview="preview" :paused="showDefibrillator" class="flex-1" />
-      <IbpPanel :preview="preview" :paused="showDefibrillator" class="flex-1" />
+      <IbpPanel
+        v-show="graphCount === 4"
+        :preview="preview"
+        :paused="showDefibrillator || graphCount !== 4"
+        class="flex-1"
+      />
     </div>
 
     <div

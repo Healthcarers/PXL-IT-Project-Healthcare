@@ -2,13 +2,14 @@
 
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
-import { defineComponent, h, ref } from "vue";
+import { defineComponent, h, nextTick, ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import LectorDashboardView from "./LectorDashboardView.vue";
 import App from "../../../App.vue";
 import router from "../../../router/index.ts";
 import api from "../../login/services/refreshService.ts";
 import { useRoom } from "../../room/composable/useRoom.ts";
+import { useMonitorLayoutStore } from "../stores/monitorLayoutStore.ts";
 import { useHeartbeatSound } from "../../waveform/composable/useHeartbeatSound.ts";
 import { useAuthStore } from "../../login/store/Authstore.ts";
 import type { Room, RoomParticipant } from "../../room/types/room.ts";
@@ -148,6 +149,16 @@ describe("LectorDashboardView.vue", () => {
     loadRoomMock.mockResolvedValue(startedRoom);
     loadParticipantsMock.mockResolvedValue(roomParticipants);
     closeRoomMock.mockResolvedValue({ ...startedRoom, status: "CLOSED" });
+    const layoutStore = useMonitorLayoutStore();
+    vi.spyOn(layoutStore, "loadLayout").mockImplementation(
+      async () => layoutStore.layout,
+    );
+    vi.spyOn(layoutStore, "updateLayout").mockImplementation(
+      async (_code, layout) => {
+        layoutStore.layout = layout;
+        return layout;
+      },
+    );
 
     vi.mocked(useRoom).mockReturnValue({
       currentRoom,
@@ -196,6 +207,23 @@ describe("LectorDashboardView.vue", () => {
       props: { code: "48K7QX" },
     });
   }
+
+  it("updates the live learner preview when the selected layout changes", async () => {
+    const layoutStore = useMonitorLayoutStore();
+    const wrapper = mountDashboard();
+    await flushPromises();
+
+    expect(wrapper.find('[aria-label="Bedieningspaneel"]').exists()).toBe(false);
+
+    layoutStore.layout = "MONITOR_WITH_CONTROLS";
+    await nextTick();
+
+    const controlsPanel = wrapper.get('[aria-label="Bedieningspaneel"]');
+    expect(controlsPanel.text()).toContain("Defibrillatie");
+    expect(controlsPanel.get("[inert]").attributes("aria-hidden")).toBe("true");
+
+    wrapper.unmount();
+  });
 
   it("toont roomcode, lector, cursistenaantal, live preview zonder audio en sectieplaceholders", async () => {
     const consoleError = vi.spyOn(console, "error");

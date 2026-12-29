@@ -3,6 +3,7 @@ package be.pxl.healthcareapi.room.controller;
 
 import be.pxl.healthcareapi.websocket.WebSocketConfig;
 import be.pxl.healthcareapi.room.domein.Room;
+import be.pxl.healthcareapi.room.domein.MonitorLayout;
 import be.pxl.healthcareapi.room.domein.RoomParticipant;
 import be.pxl.healthcareapi.room.dto.RoomParticipantResponse;
 import be.pxl.healthcareapi.room.dto.RoomResponse;
@@ -12,6 +13,7 @@ import be.pxl.healthcareapi.room.services.RoomService;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -108,6 +110,46 @@ public class RoomController {
     @GetMapping("/{code}")
     public RoomResponse getRoomByCode(@PathVariable String code) {
         return roomService.getRoomDetails(code);
+    }
+
+    @GetMapping("/{code}/layout")
+    public MonitorLayoutResponse getMonitorLayout(@PathVariable String code) {
+        MonitorLayout layout = roomService.getMonitorLayout(code);
+        return new MonitorLayoutResponse(layout);
+    }
+
+    @PatchMapping("/{code}/layout")
+    public MonitorLayoutResponse updateMonitorLayout(
+            @PathVariable String code,
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody UpdateMonitorLayoutRequest request
+    ) {
+        MonitorLayout layout = roomService.updateMonitorLayout(
+                code,
+                getUserIdFromJwt(jwt),
+                request.layout()
+        );
+        MonitorLayoutResponse response = new MonitorLayoutResponse(layout);
+
+        try {
+            messaging.convertAndSend(
+                    WebSocketConfig.ROOM_EVENTS_PREFIX + code.toUpperCase() + "/layout-changed",
+                    response
+            );
+        } catch (MessagingException e) {
+            log.warn("Kon de layoutupdate voor room {} niet versturen.", code, e);
+        }
+
+        return response;
+    }
+
+    public record MonitorLayoutResponse(MonitorLayout layout) {
+    }
+
+    public record UpdateMonitorLayoutRequest(
+            @NotNull(message = "Layout is verplicht")
+            MonitorLayout layout
+    ) {
     }
 
     @GetMapping("/{code}/scenario")

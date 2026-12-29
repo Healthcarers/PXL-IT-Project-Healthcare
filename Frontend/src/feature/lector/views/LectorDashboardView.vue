@@ -10,6 +10,8 @@ import { useAuthStore } from "../../login/store/Authstore.ts";
 import { provideMonitorRoom } from "../../room/composable/useMonitorRoom.ts";
 import ScenarioPlaybackCard from "../../scenario/components/ScenarioPlaybackCard.vue";
 import ParametersPanel from "../../parameters/views/ParametersPanel.vue";
+import { useMonitorLayoutStore } from "../stores/monitorLayoutStore.ts";
+import type { MonitorLayout } from "../../room/types/room.ts";
 import {
   roomSimulationService,
   type RhythmInfo,
@@ -51,6 +53,22 @@ const activeRhythm = ref<RhythmInfo | null>(null);
 const rhythmBusy = ref(false);
 const rhythmError = ref<string | null>(null);
 const returningToCreate = ref(false);
+const layoutStore = useMonitorLayoutStore();
+const layoutChooserOpen = ref(false);
+const layoutOptions: { value: MonitorLayout; label: string }[] = [
+  { value: "STANDARD_4_GRAPHS", label: "Standaard (4 grafieken)" },
+  { value: "THREE_GRAPHS", label: "3 grafieken en numerieke waarden" },
+  {
+    value: "MONITOR_WITH_CONTROLS",
+    label: "4 grafieken met bedieningspaneel",
+  },
+];
+
+const selectedLayoutLabel = computed(
+  () =>
+    layoutOptions.find((option) => option.value === layoutStore.layout)?.label ??
+    "Standaard (4 grafieken)",
+);
 
 let participantsPollInterval: ReturnType<typeof setInterval> | null = null;
 let pollingParticipants = false;
@@ -137,6 +155,11 @@ async function initializeDashboard() {
     }
 
     await loadParticipants(props.code);
+    try {
+      await layoutStore.loadLayout(props.code);
+    } catch {
+      // De layout blijft standaard wanneer het ophalen tijdelijk faalt.
+    }
     void loadAvailableRhythms();
     startParticipantsPolling();
   } catch {
@@ -173,6 +196,16 @@ async function handleSelectRhythm(type: string) {
     rhythmError.value = "Het hartritme kon niet worden aangepast.";
   } finally {
     rhythmBusy.value = false;
+  }
+}
+
+async function handleUpdateMonitorLayout(nextLayout: MonitorLayout) {
+  if (layoutStore.loading || closingRoom.value || returningToCreate.value) return;
+  try {
+    await layoutStore.updateLayout(props.code, nextLayout);
+    layoutChooserOpen.value = false;
+  } catch {
+    // De foutmelding wordt in het layoutkeuzemenu weergegeven.
   }
 }
 
@@ -215,14 +248,17 @@ async function toggleFeedbackPanel() {
   try {
     const roomParticipants = await loadParticipants(props.code);
     const ownerId = currentRoom.value?.ownerId ?? authStore.person?.id;
-    if (!roomParticipants.some((participant) => participant.userId !== ownerId)) {
+    if (
+      !roomParticipants.some((participant) => participant.userId !== ownerId)
+    ) {
       feedbackNotice.value = "Er zijn geen cursisten in deze room";
       return;
     }
 
     feedbackOpen.value = true;
   } catch {
-    if (!error.value) error.value = "De cursisten konden niet worden opgehaald.";
+    if (!error.value)
+      error.value = "De cursisten konden niet worden opgehaald.";
   }
 }
 
@@ -305,7 +341,11 @@ onUnmounted(() => {
           <div
             data-testid="preview-feedback-slot"
             class="min-h-0"
-            :class="feedbackOpen || !previewCollapsed ? 'h-[clamp(380px,52vh,500px)]' : 'h-auto'"
+            :class="
+              feedbackOpen || !previewCollapsed
+                ? 'h-[clamp(380px,52vh,500px)]'
+                : 'h-auto'
+            "
           >
             <FeedbackView
               v-if="feedbackOpen"
@@ -316,6 +356,7 @@ onUnmounted(() => {
             <CursistPreviewCard
               v-else
               :collapsed="previewCollapsed"
+              :layout="layoutStore.layout"
               @toggle-collapse="previewCollapsed = !previewCollapsed"
             />
           </div>
@@ -327,6 +368,27 @@ onUnmounted(() => {
             @update:scenario-id="activeScenarioId = $event"
             @update:rhythm="activeRhythm = $event"
           />
+
+          <div
+            class="flex min-h-[78px] items-center justify-between gap-4 rounded-xl border border-[#29292f] bg-[#111113] px-5 py-3"
+          >
+            <div class="flex flex-col gap-1">
+              <span class="text-base leading-tight text-white/65">
+                Schermweergave cursist
+              </span>
+              <h2 class="!m-0 text-xl font-bold leading-tight text-white">
+                {{ selectedLayoutLabel }}
+              </h2>
+            </div>
+            <button
+              type="button"
+              :disabled="layoutStore.loading || closingRoom || returningToCreate"
+              class="min-w-[104px] rounded-lg border-2 border-white/90 px-4 py-3 text-base font-bold text-white transition hover:border-white hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+              @click="layoutChooserOpen = true"
+            >
+              Wijzigen
+            </button>
+          </div>
         </div>
 
         <ParametersPanel
@@ -341,6 +403,55 @@ onUnmounted(() => {
         />
       </div>
     </main>
+
+    <div
+      v-if="layoutChooserOpen"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+      @click.self="layoutChooserOpen = false"
+    >
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="monitor-layout-title"
+        class="w-full max-w-lg rounded-2xl border border-[#29292f] bg-[#111113] p-5 text-white shadow-2xl"
+      >
+        <div class="mb-4 flex items-center justify-between gap-4">
+          <h2 id="monitor-layout-title" class="!m-0 text-lg font-bold">
+            Schermweergave cursist
+          </h2>
+          <button
+            type="button"
+            class="rounded-lg px-3 py-1 text-sm text-white/70 hover:bg-white/10 hover:text-white"
+            aria-label="Sluiten"
+            @click="layoutChooserOpen = false"
+          >
+            Sluiten
+          </button>
+        </div>
+        <div class="flex flex-col gap-2">
+          <button
+            v-for="option in layoutOptions"
+            :key="option.value"
+            type="button"
+            :aria-pressed="layoutStore.layout === option.value"
+            :disabled="layoutStore.loading"
+            class="flex items-center justify-between gap-3 rounded-xl border border-[#3a3a44] px-4 py-3 text-left font-semibold transition hover:border-white/70 hover:bg-white/5 disabled:cursor-wait disabled:opacity-50"
+            @click="handleUpdateMonitorLayout(option.value)"
+          >
+            <span>{{ option.label }}</span>
+            <span v-if="layoutStore.layout === option.value" class="text-sm text-white/60">
+              Geselecteerd
+            </span>
+          </button>
+        </div>
+        <p v-if="layoutStore.error" role="alert" class="mt-4 text-sm text-red-300">
+          {{ layoutStore.error }}
+        </p>
+        <p class="mt-4 text-xs leading-relaxed text-white/50">
+          De keuze wordt voor deze room opgeslagen en live naar de cursisten gestuurd.
+        </p>
+      </section>
+    </div>
 
     <ConfirmModal
       :open="closeRoomModalOpen"

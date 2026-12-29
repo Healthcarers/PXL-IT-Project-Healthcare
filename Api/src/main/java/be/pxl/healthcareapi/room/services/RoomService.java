@@ -1,6 +1,7 @@
 package be.pxl.healthcareapi.room.services;
 
 import be.pxl.healthcareapi.room.domein.Room;
+import be.pxl.healthcareapi.room.domein.MonitorLayout;
 import be.pxl.healthcareapi.room.domein.RoomStatus;
 import be.pxl.healthcareapi.scenario.domein.Scenario;
 import be.pxl.healthcareapi.scenario.domein.ScenarioStatus;
@@ -240,6 +241,32 @@ public class RoomService {
         Room room = getRoomByCode(code);
 
         return toRoomResponse(room);
+    }
+
+    @Transactional(readOnly = true)
+    public MonitorLayout getMonitorLayout(String code) {
+        return getRoomByCode(code).getMonitorLayout();
+    }
+
+    @Transactional
+    public MonitorLayout updateMonitorLayout(String code, UUID userId, MonitorLayout monitorLayout) {
+        Room room = findRoomForUpdate(code);
+
+        if (!room.getOwnerId().equals(userId)) {
+            throw new AccessDeniedException(
+                    "Alleen de host kan de layout van het cursistscherm wijzigen."
+            );
+        }
+
+        if (room.getStatus() == RoomStatus.CLOSED) {
+            throw new IllegalStateException(
+                    "De layout van een gesloten room kan niet worden gewijzigd."
+            );
+        }
+
+        room.updateMonitorLayout(monitorLayout);
+        roomRepository.save(room);
+        return room.getMonitorLayout();
     }
 
     private RoomResponse toRoomResponse(Room room) {

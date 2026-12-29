@@ -50,6 +50,22 @@ describe('MonitorChartsWrapper.vue', () => {
     wrapper.unmount()
   })
 
+  it('shows three waveform panels when the three-graph layout is selected', () => {
+    const wrapper = mount(MonitorChartsWrapper, {
+      attachTo: document.body,
+      props: { graphCount: 3 },
+    })
+
+    expect(wrapper.get('[data-testid="ecg-panel"]').isVisible()).toBe(true)
+    expect(wrapper.get('[data-testid="spo2-panel"]').isVisible()).toBe(true)
+    expect(wrapper.get('[data-testid="etco2-panel"]').isVisible()).toBe(true)
+    expect(wrapper.find('[data-testid="ibp-panel"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="ibp-panel"]').isVisible()).toBe(false)
+    expect(wrapper.get('[data-testid="ibp-panel"]').attributes('data-paused')).toBe('true')
+
+    wrapper.unmount()
+  })
+
   it('keeps background waveform panels mounted via v-show while displaying defibrillator slot', () => {
     const wrapper = mount(MonitorChartsWrapper, {
       attachTo: document.body,

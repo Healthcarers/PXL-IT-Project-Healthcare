@@ -224,33 +224,35 @@ onUnmounted(() => clearInterval(clockTimer));
         <p v-if="state">{{ labels[state.status] }}</p>
       </div>
     </div>
-    <div class="mt-4 flex flex-wrap gap-2">
+    <div class="mt-4 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap gap-2">
+        <button
+          type="button"
+          class="scenario-action"
+          :class="state?.status === 'RUNNING' ? 'pause' : 'start'"
+          :disabled="unavailable || !state?.scenario"
+          @click="control(state?.status === 'RUNNING' ? 'PAUSE' : 'START')"
+        >
+          {{ state?.status === "RUNNING" ? "Pauze" : "Start" }}
+        </button>
+        <button
+          type="button"
+          class="scenario-action"
+          :disabled="unavailable || !state?.scenario"
+          @click="restartModalOpen = true"
+        >
+          Herstarten
+        </button>
+      </div>
       <button
         type="button"
         class="scenario-action"
-        :class="state?.status === 'RUNNING' ? 'pause' : 'start'"
-        :disabled="unavailable || !state?.scenario"
-        @click="control(state?.status === 'RUNNING' ? 'PAUSE' : 'START')"
+        :disabled="disabled || busy"
+        @click="openPicker"
       >
-        {{ state?.status === "RUNNING" ? "Pauze" : "Start" }}
-      </button>
-      <button
-        type="button"
-        class="scenario-action"
-        :disabled="unavailable || !state?.scenario"
-        @click="restartModalOpen = true"
-      >
-        Herstarten
+        Nieuw scenario laden
       </button>
     </div>
-    <button
-      type="button"
-      class="scenario-action mt-3"
-      :disabled="disabled || busy"
-      @click="openPicker"
-    >
-      Nieuw scenario laden
-    </button>
     <div
       v-if="error"
       class="mt-4 rounded-full border border-[#ae9a64] px-4 py-3 text-center text-sm"

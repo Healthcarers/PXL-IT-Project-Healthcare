@@ -7,6 +7,7 @@ import { defibrillatorService } from "../../defibrillator/services/defibrillator
 import { provideMonitorRoom } from "../../room/composable/useMonitorRoom.ts";
 import { CHARGE_DURATION_MS, useDefibStore } from "../../defibrillator/stores/defibStore.ts";
 import { useRoomStore } from "../../room/stores/roomStore.ts";
+import { useMonitorLayoutStore } from "../../lector/stores/monitorLayoutStore.ts";
 import CursistDashboard from "./CursistDashboard.vue";
 
 vi.mock("../../../websocket/stompClient.ts", () => ({
@@ -32,6 +33,9 @@ describe("CursistDashboard.vue", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     vi.restoreAllMocks();
+    vi.spyOn(useMonitorLayoutStore(), "loadLayout").mockResolvedValue(
+      "STANDARD_4_GRAPHS",
+    );
   });
 
   afterEach(() => {
