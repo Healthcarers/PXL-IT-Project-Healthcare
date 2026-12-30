@@ -154,9 +154,10 @@ public class RoomController {
 
     @GetMapping("/{code}/members")
     public List<RoomParticipantResponse> getRoomParticipants(
-            @PathVariable String code
+            @PathVariable String code,
+            @AuthenticationPrincipal Jwt jwt
     ) {
-        return roomService.getRoomParticipants(code);
+        return roomService.getRoomParticipants(code, getUserIdFromJwt(jwt));
     }
 
     @PostMapping("/{code}/start")

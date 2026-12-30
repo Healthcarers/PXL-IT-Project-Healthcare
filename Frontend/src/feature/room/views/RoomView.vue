@@ -124,6 +124,10 @@ function startRoomStatusPolling() {
   }, 2000);
 }
 
+function isForbiddenError(err: unknown): boolean {
+  return err instanceof Error && err.message.startsWith("Aanvraag mislukt (403)");
+}
+
 async function refreshRoom() {
   const request = ++roomRequest;
   showClosedDialog.value = false;
@@ -138,7 +142,17 @@ async function refreshRoom() {
     const code = props.code;
     const room = await loadRoom(code);
     if (request !== roomRequest) return;
-    await loadParticipants(code);
+    try {
+      await loadParticipants(code);
+    } catch (err) {
+      if (request !== roomRequest) return;
+      if (isForbiddenError(err)) {
+        participants.value = [];
+        error.value = null;
+      } else {
+        throw err;
+      }
+    }
     if (request !== roomRequest) return;
 
     if (authStore.person?.role === "CURSIST") {
@@ -156,6 +170,13 @@ async function refreshRoom() {
 async function handleJoin() {
   try {
     await joinRoom();
+    if (
+      authStore.person?.role === "CURSIST" &&
+      currentRoom.value?.status === "OPEN" &&
+      roomStatusInterval === null
+    ) {
+      startRoomStatusPolling();
+    }
   } catch {
     // De foutmelding wordt weergegeven via useRoom().
   }
@@ -301,14 +322,14 @@ onUnmounted(() => {
             <div class="rounded-xl border border-gray-200 p-5">
               <p class="text-sm text-gray-500">Totaal deelnemers</p>
               <p class="mt-2 text-3xl font-extrabold">
-                {{ participants.length }}
+                {{ isParticipant ? participants.length : currentRoom.participantCount }}
               </p>
             </div>
 
             <div class="rounded-xl border border-gray-200 p-5">
               <p class="text-sm text-gray-500">Hosts</p>
               <p class="mt-2 text-3xl font-extrabold">
-                {{ hostCount }}
+                {{ isParticipant ? hostCount : 1 }}
               </p>
             </div>
           </div>
@@ -332,61 +353,66 @@ onUnmounted(() => {
               </button>
             </div>
 
-            <ul class="mt-5 space-y-3">
-              <li
-                v-for="participant in sortedParticipants"
-                :key="participant.id"
-                class="flex items-center justify-between rounded-xl border border-gray-200 p-4"
-                :class="{
-                  'border-[#ae9a64] bg-[#faf8f2]':
-                    participant.userId === currentRoom.ownerId,
-                }"
+            <template v-if="isParticipant">
+              <ul class="mt-5 space-y-3">
+                <li
+                  v-for="participant in sortedParticipants"
+                  :key="participant.id"
+                  class="flex items-center justify-between rounded-xl border border-gray-200 p-4"
+                  :class="{
+                    'border-[#ae9a64] bg-[#faf8f2]':
+                      participant.userId === currentRoom.ownerId,
+                  }"
+                >
+                  <div class="min-w-0">
+                    <p class="font-bold">
+                      {{
+                        participant.userId === currentRoom.ownerId
+                          ? "Room host"
+                          : "Deelnemer"
+                      }}
+                      <span
+                        v-if="participant.userId === currentUserId"
+                        class="ml-1 text-xs text-gray-400"
+                      >
+                        (Jij)
+                      </span>
+                    </p>
+
+                    <p class="mt-1 text-sm font-medium text-[#555555]">
+                      {{ participant.firstname }} {{ participant.lastname }}
+                    </p>
+
+                    <p class="mt-1 text-xs text-gray-400">
+                      Deelgenomen:
+                      {{ new Date(participant.joinedAt).toLocaleString("nl-BE") }}
+                    </p>
+                  </div>
+
+                  <span
+                    v-if="participant.userId === currentRoom.ownerId"
+                    class="ml-3 rounded-full bg-[#f4f0e6] px-3 py-1 text-xs font-bold text-[#806d3d]"
+                  >
+                    Host
+                  </span>
+                  <span
+                    v-else
+                    class="ml-3 rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-600"
+                  >
+                    Deelnemer
+                  </span>
+                </li>
+              </ul>
+
+              <p
+                v-if="participants.length === 0"
+                class="mt-4 text-sm text-gray-500"
               >
-                <div class="min-w-0">
-                  <p class="font-bold">
-                    {{
-                      participant.userId === currentRoom.ownerId
-                        ? "Room host"
-                        : "Deelnemer"
-                    }}
-                    <span
-                      v-if="participant.userId === currentUserId"
-                      class="ml-1 text-xs text-gray-400"
-                    >
-                      (Jij)
-                    </span>
-                  </p>
-
-                  <p class="mt-1 text-sm font-medium text-[#555555]">
-                    {{ participant.firstname }} {{ participant.lastname }}
-                  </p>
-
-                  <p class="mt-1 text-xs text-gray-400">
-                    Deelgenomen:
-                    {{ new Date(participant.joinedAt).toLocaleString("nl-BE") }}
-                  </p>
-                </div>
-
-                <span
-                  v-if="participant.userId === currentRoom.ownerId"
-                  class="ml-3 rounded-full bg-[#f4f0e6] px-3 py-1 text-xs font-bold text-[#806d3d]"
-                >
-                  Host
-                </span>
-                <span
-                  v-else
-                  class="ml-3 rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-600"
-                >
-                  Deelnemer
-                </span>
-              </li>
-            </ul>
-
-            <p
-              v-if="participants.length === 0"
-              class="mt-4 text-sm text-gray-500"
-            >
-              Er zijn nog geen deelnemers.
+                Er zijn nog geen deelnemers.
+              </p>
+            </template>
+            <p v-else class="mt-4 text-sm text-gray-500">
+              Neem deel aan deze room om de deelnemers te zien.
             </p>
           </div>
 
