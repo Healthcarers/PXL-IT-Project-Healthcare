@@ -309,4 +309,19 @@ describe("RoomView", () => {
 
     wrapper.unmount();
   });
+
+  it("stuurt de gebruiker terug naar room joinen wanneer de room niet beschikbaar is", async () => {
+    currentRoom.value = null;
+
+    const wrapper = mountView();
+    await flushPromises();
+
+    await findButton(wrapper, "Ga terug").trigger("click");
+    await flushPromises();
+
+    expect(clearRoomMock).toHaveBeenCalledOnce();
+    expect(replaceMock).toHaveBeenCalledExactlyOnceWith({ name: "home" });
+
+    wrapper.unmount();
+  });
 });
