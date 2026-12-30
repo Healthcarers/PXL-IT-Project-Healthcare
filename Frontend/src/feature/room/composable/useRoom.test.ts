@@ -103,6 +103,53 @@ describe("useRoom", () => {
     expect(loading.value).toBe(false);
   });
 
+  it("maakt de vorige room en deelnemers leeg wanneer het ophalen van een ongeldige roomcode mislukt", async () => {
+    const store = useRoomStore();
+    store.setRoom(mockRoom);
+
+    vi.mocked(roomService.getByCode).mockRejectedValue(
+      new Error("Room niet gevonden"),
+    );
+
+    const { loadRoom, joinRoom, currentRoom, participants, error } = useRoom();
+    participants.value = mockParticipants;
+
+    await expect(loadRoom("ZZZZZZ")).rejects.toThrow("Room niet gevonden");
+
+    expect(currentRoom.value).toBeNull();
+    expect(participants.value).toEqual([]);
+    expect(error.value).toBe("Room niet gevonden");
+
+    await joinRoom();
+    expect(roomService.join).not.toHaveBeenCalled();
+  });
+
+  it("maakt de vorige room direct leeg bij het laden van een andere roomcode", async () => {
+    const store = useRoomStore();
+    store.setRoom(mockRoom);
+
+    let resolveRoom!: (room: Room) => void;
+    vi.mocked(roomService.getByCode).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveRoom = resolve;
+        }),
+    );
+
+    const { loadRoom, currentRoom, participants } = useRoom();
+    participants.value = mockParticipants;
+
+    const nextRoom: Room = { ...mockRoom, id: "room-2", code: "XYZ999" };
+    const promise = loadRoom("XYZ999");
+
+    expect(currentRoom.value).toBeNull();
+    expect(participants.value).toEqual([]);
+
+    resolveRoom(nextRoom);
+    await promise;
+    expect(currentRoom.value).toEqual(nextRoom);
+  });
+
   it("laadt de deelnemers van een room", async () => {
     vi.mocked(roomService.getParticipants).mockResolvedValue(mockParticipants);
 

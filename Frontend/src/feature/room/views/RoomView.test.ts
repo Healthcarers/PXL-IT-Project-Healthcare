@@ -324,4 +324,31 @@ describe("RoomView", () => {
 
     wrapper.unmount();
   });
+
+  it("toont Room niet beschikbaar zonder gegevens van de vorige room bij een ongeldige roomcode", async () => {
+    authPerson = { id: "user-3", role: "CURSIST" };
+    vi.mocked(useAuthStore).mockReturnValue({
+      person: authPerson,
+      isAuthenticated: isAuthenticatedMock,
+    } as unknown as ReturnType<typeof useAuthStore>);
+
+    currentRoom.value = mockRoom;
+    loadRoomMock.mockImplementation(async () => {
+      currentRoom.value = null;
+      participants.value = [];
+      error.value = "Room niet gevonden";
+      throw new Error("Room niet gevonden");
+    });
+
+    const wrapper = mountView("ZZZZZZ");
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Room niet beschikbaar");
+    expect(wrapper.text()).toContain("Ga terug");
+    expect(wrapper.text()).not.toContain("Testroom");
+    expect(wrapper.text()).not.toContain("ABC123");
+    expect(wrapper.text()).not.toContain("Deelnemen aan room");
+
+    wrapper.unmount();
+  });
 });
