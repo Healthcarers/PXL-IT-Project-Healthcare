@@ -102,6 +102,7 @@ async function handleCreateRoom() {
       <form
         v-if="!checkingRoom && !activeRoomError"
         class="space-y-6"
+        novalidate
         @submit.prevent="handleCreateRoom"
       >
         <div>
