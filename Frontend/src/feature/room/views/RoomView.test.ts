@@ -148,6 +148,39 @@ describe("RoomView", () => {
     wrapper.unmount();
   });
 
+  it("toont een bevestiging nadat de roomcode gekopieerd is", async () => {
+    const writeTextMock = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { clipboard: { writeText: writeTextMock } });
+
+    const wrapper = mountView();
+    await flushPromises();
+
+    await findButton(wrapper, "Code kopiëren").trigger("click");
+    await flushPromises();
+
+    expect(writeTextMock).toHaveBeenCalledWith("ABC123");
+    expect(wrapper.find('[role="status"]').text()).toBe("Roomcode gekopieerd.");
+
+    vi.unstubAllGlobals();
+  });
+
+  it("toont een melding wanneer kopiëren van de roomcode mislukt", async () => {
+    const writeTextMock = vi.fn().mockRejectedValue(new Error("geweigerd"));
+    vi.stubGlobal("navigator", { clipboard: { writeText: writeTextMock } });
+
+    const wrapper = mountView();
+    await flushPromises();
+
+    await findButton(wrapper, "Code kopiëren").trigger("click");
+    await flushPromises();
+
+    expect(wrapper.find('[role="status"]').text()).toBe(
+      "De roomcode kon niet worden gekopieerd.",
+    );
+
+    vi.unstubAllGlobals();
+  });
+
   it("herkent de host en toont het hostdashboard", async () => {
     const wrapper = mountView();
     await flushPromises();
