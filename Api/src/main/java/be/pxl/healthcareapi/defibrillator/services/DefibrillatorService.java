@@ -2,15 +2,12 @@ package be.pxl.healthcareapi.defibrillator.services;
 
 import be.pxl.healthcareapi.vitals.domein.VitalsSnapshot;
 import be.pxl.healthcareapi.defibrillator.dto.DefibrillatorShockRequest;
-import be.pxl.healthcareapi.vitals.dto.VitalsResponse;
-import be.pxl.healthcareapi.vitals.services.VitalsRampService;
 import be.pxl.healthcareapi.room.services.RoomSimulationOperations;
 import be.pxl.healthcareapi.room.services.RoomSimulationService;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
@@ -21,62 +18,45 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Verwerkt defibrillatorschokken voor zowel room-simulaties als de globale monitor:
+ * Verwerkt defibrillatorschokken voor room-simulaties:
  * zet de hartslag direct op 0 (flatline) en herstelt na 2 seconden direct terug naar de
  * hartfrequentie van vóór de schok, met behoud van overige vitale parameters.
  */
 @Service
 public class DefibrillatorService {
     private static final Logger log = LoggerFactory.getLogger(DefibrillatorService.class);
-    private static final String VITALS_TOPIC = "/topic/vitals";
-    private static final String GLOBAL_RECOVERY_KEY = "__GLOBAL__";
     public static final Duration DEFAULT_RECOVERY_DELAY = Duration.ofSeconds(2);
 
     private record ScheduledRecovery(long sequence, ScheduledFuture<?> future) {}
 
-    private final VitalsRampService vitalsRampService;
     private final RoomSimulationOperations roomSimulationService;
-    private final SimpMessagingTemplate messaging;
     private final ScheduledExecutorService scheduler;
     private final boolean ownsScheduler;
     private final Duration recoveryDelay;
 
-    private final Object globalShockLock = new Object();
-    private final AtomicLong globalShockSequence = new AtomicLong(0);
     private final Map<String, ScheduledRecovery> pendingRecoveries = new ConcurrentHashMap<>();
 
     @Autowired
-    public DefibrillatorService(VitalsRampService vitalsRampService,
-                                RoomSimulationOperations roomSimulationService,
-                                SimpMessagingTemplate messaging) {
-        this(vitalsRampService,
-                roomSimulationService,
-                messaging,
+    public DefibrillatorService(RoomSimulationOperations roomSimulationService) {
+        this(roomSimulationService,
                 createDefaultScheduler(),
                 true,
                 DEFAULT_RECOVERY_DELAY);
     }
 
-    DefibrillatorService(VitalsRampService vitalsRampService,
-                         RoomSimulationOperations roomSimulationService,
-                         SimpMessagingTemplate messaging,
+    DefibrillatorService(RoomSimulationOperations roomSimulationService,
                          ScheduledExecutorService scheduler,
                          Duration recoveryDelay) {
-        this(vitalsRampService, roomSimulationService, messaging, scheduler, false, recoveryDelay);
+        this(roomSimulationService, scheduler, false, recoveryDelay);
     }
 
-    private DefibrillatorService(VitalsRampService vitalsRampService,
-                                 RoomSimulationOperations roomSimulationService,
-                                 SimpMessagingTemplate messaging,
+    private DefibrillatorService(RoomSimulationOperations roomSimulationService,
                                  ScheduledExecutorService scheduler,
                                  boolean ownsScheduler,
                                  Duration recoveryDelay) {
-        this.vitalsRampService = vitalsRampService;
         this.roomSimulationService = roomSimulationService;
-        this.messaging = messaging;
         this.scheduler = scheduler;
         this.ownsScheduler = ownsScheduler;
         this.recoveryDelay = recoveryDelay;
@@ -111,11 +91,11 @@ public class DefibrillatorService {
         if (request == null || request.energyJoules() == null) {
             throw new IllegalArgumentException("Energie in joules is verplicht");
         }
-
-        if (request.roomCode() != null && !request.roomCode().isBlank()) {
-            return deliverRoomShock(request.roomCode().trim(), userId);
+        if (request.roomCode() == null || request.roomCode().isBlank()) {
+            throw new IllegalArgumentException("Roomcode is verplicht");
         }
-        return deliverGlobalShock();
+
+        return deliverRoomShock(request.roomCode().trim(), userId);
     }
 
     int pendingRecoveryCount() {
@@ -134,19 +114,6 @@ public class DefibrillatorService {
                 )
         );
         return result.flatline();
-    }
-
-    private VitalsSnapshot deliverGlobalShock() {
-        synchronized (globalShockLock) {
-            long sequence = globalShockSequence.incrementAndGet();
-            VitalsRampService.ShockResult result = vitalsRampService.startShockFlatline();
-            broadcastGlobal(result.flatline());
-
-            scheduleRecovery(GLOBAL_RECOVERY_KEY, sequence, () ->
-                    completeGlobalRecovery(sequence, result.heartRateGeneration(), result.previousHeartRate())
-            );
-            return result.flatline();
-        }
     }
 
     private void scheduleRecovery(String key, long sequence, Runnable task) {
@@ -169,27 +136,11 @@ public class DefibrillatorService {
         });
     }
 
-    private void completeGlobalRecovery(long sequence, long heartRateGeneration, double recoveredHeartRate) {
-        synchronized (globalShockLock) {
-            if (globalShockSequence.get() != sequence) {
-                return;
-            }
-            VitalsSnapshot restored = vitalsRampService.finishShockRecovery(heartRateGeneration, recoveredHeartRate);
-            if (restored != null) {
-                broadcastGlobal(restored);
-            }
-        }
-    }
-
     private void safeRun(Runnable action) {
         try {
             action.run();
         } catch (RuntimeException exception) {
             log.error("Herstel van hartritme na defibrillatorschok is mislukt", exception);
         }
-    }
-
-    private void broadcastGlobal(VitalsSnapshot snapshot) {
-        messaging.convertAndSend(VITALS_TOPIC, VitalsResponse.from(snapshot));
     }
 }
