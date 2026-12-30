@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref } from "vue";
+import { computed, onUnmounted, ref, watch } from "vue";
 import { connected } from "../../../websocket/stompClient.ts";
+import { resetChannelActive } from "../../../websocket/useChannelActive.ts";
 import PatientMonitorGrid from "../../waveform/components/PatientMonitorGrid.vue";
 import DefibrillatorPanel from "../../defibrillator/components/DefibrillatorPanel.vue";
 import { useMonitorRoom } from "../../room/composable/useMonitorRoom.ts";
@@ -22,6 +23,8 @@ const effectiveRoomCode = computed(
     roomStore.currentRoom?.code ||
     undefined,
 );
+
+watch(effectiveRoomCode, resetChannelActive, { immediate: true });
 
 function toggleDefibrillator(): void {
   showDefibrillator.value = !showDefibrillator.value;
