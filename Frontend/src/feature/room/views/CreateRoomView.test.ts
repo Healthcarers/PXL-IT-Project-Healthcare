@@ -92,14 +92,19 @@ describe("CreateRoomView", () => {
     expect(createRoomMock).not.toHaveBeenCalled();
   });
 
-  it("maakt geen room aan wanneer de naam leeg is", async () => {
-    const wrapper = await mountView();
+  it("toont de eigen foutmelding wanneer de naam leeg is", async () => {
+    // Echte klik op de knop, zodat ook de browservalidatie meespeelt.
+    const wrapper = mount(CreateRoomView, { attachTo: document.body });
+    await flushPromises();
 
-    await wrapper.find("form").trigger("submit");
+    wrapper.get<HTMLButtonElement>('button[type="submit"]').element.click();
     await flushPromises();
 
     expect(createRoomMock).not.toHaveBeenCalled();
     expect(replaceMock).not.toHaveBeenCalled();
+    expect(wrapper.get('[role="alert"]').text()).toBe("Geef de room een naam.");
+    expect(wrapper.get("#name").attributes("aria-invalid")).toBe("true");
+    wrapper.unmount();
   });
 
   it("maakt geen room aan wanneer de naam alleen spaties bevat", async () => {
@@ -107,8 +112,21 @@ describe("CreateRoomView", () => {
 
     await wrapper.find("#name").setValue("   ");
     await wrapper.find("form").trigger("submit");
+    await flushPromises();
 
     expect(createRoomMock).not.toHaveBeenCalled();
+    expect(wrapper.get('[role="alert"]').text()).toBe("Geef de room een naam.");
+    expect(wrapper.get("#name").attributes("aria-invalid")).toBe("true");
+  });
+
+  it("verbergt de naamfout zodra de gebruiker opnieuw typt", async () => {
+    const wrapper = await mountView();
+
+    await wrapper.find("#name").setValue("   ");
+    await wrapper.find("form").trigger("submit");
+    await wrapper.find("#name").setValue("Testroom");
+
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
   });
 
   it("maakt een room aan met getrimde invoer", async () => {
