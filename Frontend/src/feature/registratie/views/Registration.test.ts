@@ -114,4 +114,43 @@ describe("RegistrationView.vue", () => {
       "Je account wordt aangemaakt...",
     );
   });
+
+  it("maakt het registratieformulier en de foutmelding leeg bij wegnavigeren zonder registratie", async () => {
+    const store = useAuthStore();
+    const firstWrapper = mount(RegistrationView);
+
+    await firstWrapper.get("#firstname").setValue("Ada");
+    await firstWrapper.get("#email").setValue("ada@example.com");
+    await firstWrapper.get("#password").setValue("password123");
+    await firstWrapper.get("#passwordRepeated").setValue("password123");
+    await firstWrapper.get("form").trigger("submit");
+
+    expect(store.error).toBe("Achternaam is niet ingevuld");
+
+    firstWrapper.unmount();
+
+    expect(store.personRegistration).toEqual({
+      firstname: "",
+      lastname: "",
+      email: "",
+      password: "",
+      passwordRepeated: "",
+    });
+    expect(store.error).toBeNull();
+
+    const secondWrapper = mount(RegistrationView);
+
+    for (const id of [
+      "firstname",
+      "lastname",
+      "email",
+      "password",
+      "passwordRepeated",
+    ]) {
+      expect(
+        (secondWrapper.get(`#${id}`).element as HTMLInputElement).value,
+      ).toBe("");
+    }
+    secondWrapper.unmount();
+  });
 });

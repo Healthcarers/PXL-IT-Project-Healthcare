@@ -47,6 +47,8 @@ import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -112,7 +114,7 @@ class HealthcareApiApplicationTests {
 
                 assertEquals(200, http.send(join, HttpResponse.BodyHandlers.discarding()).statusCode());
                 assertEquals("true", received.poll(5, TimeUnit.SECONDS));
-                assertTrue(roomService.getRoomParticipants(room.getCode()).stream().anyMatch(member -> member.userId().equals(learner)));
+                assertTrue(roomService.getRoomParticipants(room.getCode(), learner).stream().anyMatch(member -> member.userId().equals(learner)));
 
                 assertEquals(409, http.send(join, HttpResponse.BodyHandlers.discarding()).statusCode());
                 assertNull(received.poll(250, TimeUnit.MILLISECONDS));
@@ -273,6 +275,79 @@ class HealthcareApiApplicationTests {
                 .andExpect(status().isForbidden());
         mockMvc.perform(put(path + "/rhythm").with(other)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"type\":\"SINUS\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void roomDetailsAndMembersRequireAuthenticationAndMembership() throws Exception {
+        var owner = createPerson(Role.LECTOR);
+        var otherLector = createPerson(Role.LECTOR);
+        var member = createPerson(Role.CURSIST);
+        var outsider = createPerson(Role.CURSIST);
+        var admin = createPerson(Role.ADMIN);
+
+        var room = roomService.createRoom("Afgeschermde room", null, owner);
+        roomService.joinRoom(room.getCode(), member);
+
+        var roomPath = "/api/rooms/" + room.getCode();
+        var membersPath = roomPath + "/members";
+
+        var ownerJwt = jwt().jwt(token -> token.subject(owner.toString()))
+                .authorities(new SimpleGrantedAuthority("ROLE_LECTOR"));
+        var otherLectorJwt = jwt().jwt(token -> token.subject(otherLector.toString()))
+                .authorities(new SimpleGrantedAuthority("ROLE_LECTOR"));
+        var memberJwt = jwt().jwt(token -> token.subject(member.toString()))
+                .authorities(new SimpleGrantedAuthority("ROLE_CURSIST"));
+        var outsiderJwt = jwt().jwt(token -> token.subject(outsider.toString()))
+                .authorities(new SimpleGrantedAuthority("ROLE_CURSIST"));
+        var adminJwt = jwt().jwt(token -> token.subject(admin.toString()))
+                .authorities(new SimpleGrantedAuthority("ROLE_ADMIN"));
+
+        mockMvc.perform(get(roomPath)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(membersPath)).andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get(roomPath).with(adminJwt)).andExpect(status().isForbidden());
+        mockMvc.perform(get(membersPath).with(adminJwt)).andExpect(status().isForbidden());
+
+        mockMvc.perform(get(roomPath).with(outsiderJwt)).andExpect(status().isOk());
+        mockMvc.perform(get(membersPath).with(outsiderJwt)).andExpect(status().isForbidden());
+        mockMvc.perform(get(membersPath).with(otherLectorJwt)).andExpect(status().isForbidden());
+
+        mockMvc.perform(get(roomPath).with(ownerJwt)).andExpect(status().isOk());
+        mockMvc.perform(get(membersPath).with(ownerJwt)).andExpect(status().isOk());
+        mockMvc.perform(get(roomPath).with(memberJwt)).andExpect(status().isOk());
+        mockMvc.perform(get(membersPath).with(memberJwt)).andExpect(status().isOk());
+    }
+
+    @Test
+    void legacyGlobalVitalsAndGlobalShockAreRejected() throws Exception {
+        var cursist = jwt().jwt(token -> token.subject(UUID.randomUUID().toString()))
+                .authorities(new SimpleGrantedAuthority("ROLE_CURSIST"));
+        var lector = jwt().jwt(token -> token.subject(UUID.randomUUID().toString()))
+                .authorities(new SimpleGrantedAuthority("ROLE_LECTOR"));
+
+        mockMvc.perform(patch("/api/vitals")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"heartRate\":40}"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/vitals"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(patch("/api/vitals").with(cursist)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"heartRate\":40}"))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(post("/api/defibrillator/shock").with(cursist)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"energyJoules\":200}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/defibrillator/shock")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"energyJoules\":200,\"roomCode\":\"ABC123\"}"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/defibrillator/shock").with(lector)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"energyJoules\":200,\"roomCode\":\"ABC123\"}"))
                 .andExpect(status().isForbidden());
     }
 

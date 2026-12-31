@@ -32,18 +32,22 @@ describe("defibrillatorService", () => {
     expect(res).toEqual(vitals);
   });
 
-  it("omits roomCode when omitted or blank", async () => {
-    const postSpy = vi
-      .spyOn(api, "post")
-      .mockResolvedValue({ data: { heartRate: 0 } });
+  it("rejects when roomCode is omitted or blank", async () => {
+    const postSpy = vi.spyOn(api, "post");
 
-    await defibrillatorService.deliverShock({
-      energyJoules: 200,
-      roomCode: "   ",
-    });
+    await expect(
+      defibrillatorService.deliverShock({
+        energyJoules: 200,
+      }),
+    ).rejects.toThrow("Roomcode is verplicht om een schok toe te dienen.");
 
-    expect(postSpy).toHaveBeenCalledWith("/defibrillator/shock", {
-      energyJoules: 200,
-    });
+    await expect(
+      defibrillatorService.deliverShock({
+        energyJoules: 200,
+        roomCode: "   ",
+      }),
+    ).rejects.toThrow("Roomcode is verplicht om een schok toe te dienen.");
+
+    expect(postSpy).not.toHaveBeenCalled();
   });
 });

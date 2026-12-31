@@ -108,7 +108,7 @@ class DefibrillatorControllerTest {
         mockMvc.perform(post("/api/defibrillator/shock")
                         .with(cursistJwt())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"energyJoules\":400}"))
+                        .content("{\"energyJoules\":400,\"roomCode\":\"ABC123\"}"))
                 .andExpect(status().isBadRequest());
 
         var badSubject = jwt().jwt(token -> token.subject("geen-uuid"))
@@ -116,8 +116,21 @@ class DefibrillatorControllerTest {
         mockMvc.perform(post("/api/defibrillator/shock")
                         .with(badSubject)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"energyJoules\":150}"))
+                        .content("{\"energyJoules\":150,\"roomCode\":\"ABC123\"}"))
                 .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(defibrillatorService);
+    }
+
+    @Test
+    void shockRejectsMissingOrBlankRoomCode() throws Exception {
+        for (String payload : new String[]{"{\"energyJoules\":200}", "{\"energyJoules\":200,\"roomCode\":\"   \"}"}) {
+            mockMvc.perform(post("/api/defibrillator/shock")
+                            .with(cursistJwt())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(payload))
+                    .andExpect(status().isBadRequest());
+        }
 
         verifyNoInteractions(defibrillatorService);
     }

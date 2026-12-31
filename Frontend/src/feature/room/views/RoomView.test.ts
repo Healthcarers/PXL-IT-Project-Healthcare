@@ -325,6 +325,37 @@ describe("RoomView", () => {
     wrapper.unmount();
   });
 
+  it("toont een melding zonder foutbanner wanneer een niet-deelnemende cursist 403 krijgt op de deelnemerslijst", async () => {
+    authPerson = { id: "user-3", role: "CURSIST" };
+    vi.mocked(useAuthStore).mockReturnValue({
+      person: authPerson,
+      isAuthenticated: isAuthenticatedMock,
+    } as unknown as ReturnType<typeof useAuthStore>);
+
+    loadParticipantsMock.mockImplementation(async () => {
+      const forbidden = new Error(
+        "Aanvraag mislukt (403): Alleen deelnemers of de host kunnen de deelnemerslijst bekijken.",
+      );
+      error.value = forbidden.message;
+      throw forbidden;
+    });
+
+    const wrapper = mountView();
+    await flushPromises();
+
+    expect(participants.value).toEqual([]);
+    expect(error.value).toBeNull();
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    expect(wrapper.text()).toContain(
+      "Neem deel aan deze room om de deelnemers te zien.",
+    );
+    expect(wrapper.text()).toContain("Deelnemen aan room");
+    expect(wrapper.text()).toContain("Totaal deelnemers");
+    expect(wrapper.text()).toContain(String(mockRoom.participantCount));
+
+    wrapper.unmount();
+  });
+
   it("toont Room niet beschikbaar zonder gegevens van de vorige room bij een ongeldige roomcode", async () => {
     authPerson = { id: "user-3", role: "CURSIST" };
     vi.mocked(useAuthStore).mockReturnValue({
