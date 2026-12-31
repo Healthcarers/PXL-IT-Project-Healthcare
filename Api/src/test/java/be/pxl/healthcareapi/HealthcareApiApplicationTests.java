@@ -47,6 +47,8 @@ import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -273,6 +275,38 @@ class HealthcareApiApplicationTests {
                 .andExpect(status().isForbidden());
         mockMvc.perform(put(path + "/rhythm").with(other)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"type\":\"SINUS\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void legacyGlobalVitalsAndGlobalShockAreRejected() throws Exception {
+        var cursist = jwt().jwt(token -> token.subject(UUID.randomUUID().toString()))
+                .authorities(new SimpleGrantedAuthority("ROLE_CURSIST"));
+        var lector = jwt().jwt(token -> token.subject(UUID.randomUUID().toString()))
+                .authorities(new SimpleGrantedAuthority("ROLE_LECTOR"));
+
+        mockMvc.perform(patch("/api/vitals")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"heartRate\":40}"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/vitals"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(patch("/api/vitals").with(cursist)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"heartRate\":40}"))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(post("/api/defibrillator/shock").with(cursist)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"energyJoules\":200}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/defibrillator/shock")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"energyJoules\":200,\"roomCode\":\"ABC123\"}"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/defibrillator/shock").with(lector)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"energyJoules\":200,\"roomCode\":\"ABC123\"}"))
                 .andExpect(status().isForbidden());
     }
 

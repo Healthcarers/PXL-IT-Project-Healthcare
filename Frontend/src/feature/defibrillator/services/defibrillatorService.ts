@@ -7,16 +7,16 @@ export interface DeliverShockPayload {
 }
 
 export const defibrillatorService = {
-  /** Verstuurt een defibrillatorschok naar de backend voor een optionele room. */
+  /** Verstuurt een defibrillatorschok naar de backend voor de opgegeven room. */
   async deliverShock(payload: DeliverShockPayload): Promise<VitalsResponse> {
     const trimmedCode = payload.roomCode?.trim();
-    const body = trimmedCode
-      ? { energyJoules: payload.energyJoules, roomCode: trimmedCode }
-      : { energyJoules: payload.energyJoules };
+    if (!trimmedCode) {
+      throw new Error("Roomcode is verplicht om een schok toe te dienen.");
+    }
 
     const response = await api.post<VitalsResponse>(
       "/defibrillator/shock",
-      body,
+      { energyJoules: payload.energyJoules, roomCode: trimmedCode },
     );
     return response.data;
   },
