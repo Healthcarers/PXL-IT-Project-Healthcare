@@ -59,7 +59,7 @@ describe("RegistrationView.vue", () => {
     expect(registerPerson).not.toHaveBeenCalled();
   });
 
-  it.each(["naam@pxl", "naam@pxl.b", "naampxl.be"])(
+  it.each(["naam@pxl", "naam@pxl.b", "naampxl.be", "a@b.c.d"])(
     "toont een foutmelding bij ongeldig e-mailadres %s",
     async (email) => {
       const store = useAuthStore();
