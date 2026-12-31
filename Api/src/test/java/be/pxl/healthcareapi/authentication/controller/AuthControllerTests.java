@@ -99,6 +99,19 @@ public class AuthControllerTests {
     }
 
     @Test
+    void registerUser_ShouldReturnBadRequestWhenLastEmailDomainPartIsTooShort() throws Exception {
+        // Arrange
+        RegisterRequest request = new RegisterRequest("test", "user", "a@b.c.d", "testpass", "testpass");
+
+        // Act & Assert
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string("Voer een geldig e-mailadres in"));
+    }
+
+    @Test
     void registerUser_ShouldReturnBadRequestWhenPasswordsDoNotMatch() throws Exception {
         // Arrange
         String jsonBody = """

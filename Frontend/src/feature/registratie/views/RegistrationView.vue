@@ -12,7 +12,7 @@ const fieldLabels: Record<string, string> = {
   password: "Wachtwoord",
   passwordRepeated: "Herhaal wachtwoord",
 };
-const emailPattern = /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/;
+const emailPattern = /^[^@\s]+@[^@\s]+\.[^@\s.]{2,}$/;
 
 async function register() {
   if (!checkPersonFields()) {
