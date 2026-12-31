@@ -351,4 +351,38 @@ describe("RoomView", () => {
 
     wrapper.unmount();
   });
+
+  it("blijft deelnemer na één mislukte statuscheck en gaat bij de start naar de monitor", async () => {
+    vi.useFakeTimers();
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(useAuthStore).mockReturnValue({
+      person: { id: participant.userId, role: "CURSIST" },
+    } as ReturnType<typeof useAuthStore>);
+
+    loadRoomMock
+      .mockResolvedValueOnce(mockRoom)
+      .mockRejectedValueOnce(new Error("Netwerkfout"))
+      .mockResolvedValueOnce({ ...mockRoom, status: "STARTED" });
+
+    const wrapper = mountView();
+    try {
+      await flushPromises();
+
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(wrapper.text()).toContain("Je neemt deel aan deze room.");
+      expect(wrapper.text()).not.toContain("Room niet beschikbaar");
+      expect(wrapper.text()).not.toContain("Deelnemen aan room");
+      expect(pushMock).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(pushMock).toHaveBeenCalledExactlyOnceWith({
+        name: "monitor",
+        query: { code: "ABC123" },
+      });
+    } finally {
+      errorSpy.mockRestore();
+      wrapper.unmount();
+      vi.useRealTimers();
+    }
+  });
 });

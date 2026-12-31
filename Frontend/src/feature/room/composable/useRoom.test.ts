@@ -150,6 +150,24 @@ describe("useRoom", () => {
     expect(currentRoom.value).toEqual(nextRoom);
   });
 
+  it("behoudt de huidige room en deelnemers wanneer een herhaalde statuscheck voor dezelfde code mislukt", async () => {
+    const store = useRoomStore();
+    store.setRoom(mockRoom);
+
+    vi.mocked(roomService.getByCode).mockRejectedValue(
+      new Error("Netwerkfout"),
+    );
+
+    const { loadRoom, currentRoom, participants, error } = useRoom();
+    participants.value = mockParticipants;
+
+    await expect(loadRoom("ABC123")).rejects.toThrow("Netwerkfout");
+
+    expect(currentRoom.value).toEqual(mockRoom);
+    expect(participants.value).toEqual(mockParticipants);
+    expect(error.value).toBe("Netwerkfout");
+  });
+
   it("laadt de deelnemers van een room", async () => {
     vi.mocked(roomService.getParticipants).mockResolvedValue(mockParticipants);
 

@@ -46,7 +46,6 @@ export function useRoom() {
       roomStore.setRoom(room);
       return room;
     } catch (err) {
-      roomStore.clearRoom();
       setError(err, "De room kon niet worden opgehaald.");
       throw err;
     } finally {
