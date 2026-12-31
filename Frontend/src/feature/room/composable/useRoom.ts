@@ -36,6 +36,11 @@ export function useRoom() {
     loading.value = true;
     error.value = null;
 
+    const normalizedCode = code.trim().toUpperCase();
+    if (currentRoom.value && currentRoom.value.code !== normalizedCode) {
+      roomStore.clearRoom();
+    }
+
     try {
       const room = await roomService.getByCode(code);
       roomStore.setRoom(room);

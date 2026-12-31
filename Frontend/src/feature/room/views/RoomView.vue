@@ -13,7 +13,7 @@ const router = useRouter();
 const authStore = useAuthStore();
 
 const {
-  currentRoom,
+  currentRoom: storedRoom,
   participants,
   loading,
   error,
@@ -24,6 +24,12 @@ const {
   closeRoom,
   clearRoom,
 } = useRoom();
+
+const currentRoom = computed(() =>
+  storedRoom.value?.code === props.code.trim().toUpperCase()
+    ? storedRoom.value
+    : null,
+);
 
 const showClosedDialog = ref(false);
 const currentUserId = computed(() => authStore.person?.id ?? null);
