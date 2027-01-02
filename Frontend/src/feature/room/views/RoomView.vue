@@ -32,6 +32,7 @@ const currentRoom = computed(() =>
 );
 
 const showClosedDialog = ref(false);
+const copyMessage = ref("");
 const currentUserId = computed(() => authStore.person?.id ?? null);
 
 const isHost = computed(
@@ -214,8 +215,9 @@ async function copyRoomCode() {
 
   try {
     await navigator.clipboard.writeText(currentRoom.value.code);
+    copyMessage.value = "Roomcode gekopieerd.";
   } catch {
-    error.value = "De roomcode kon niet worden gekopieerd.";
+    copyMessage.value = "De roomcode kon niet worden gekopieerd.";
   }
 }
 
@@ -288,12 +290,18 @@ onUnmounted(() => {
                 </p>
               </div>
 
-              <button
-                class="rounded-lg border border-gray-300 bg-white px-4 py-3 text-sm font-bold hover:bg-gray-100"
-                @click="copyRoomCode"
-              >
-                Code kopiëren
-              </button>
+              <div class="flex flex-col items-end">
+                <button
+                  type="button"
+                  class="rounded-lg border border-gray-300 bg-white px-4 py-3 text-sm font-bold hover:bg-gray-100"
+                  @click="copyRoomCode"
+                >
+                  Code kopiëren
+                </button>
+                <p v-if="copyMessage" role="status" class="mt-2 text-xs">
+                  {{ copyMessage }}
+                </p>
+              </div>
             </div>
           </div>
 
