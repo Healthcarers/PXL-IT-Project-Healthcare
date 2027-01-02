@@ -1,12 +1,19 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from "vue";
 import { connected } from "../../../websocket/stompClient.ts";
+import { subscribeTopic } from "../../../websocket/stompClient.ts";
+import { monitorTopic } from "../../room/composable/useMonitorRoom.ts";
+import {
+  createDefaultMonitorSettings,
+  type MonitorSettings,
+} from "../../room/types/room.ts";
 import { resetChannelActive } from "../../../websocket/useChannelActive.ts";
 import PatientMonitorGrid from "../../waveform/components/PatientMonitorGrid.vue";
 import DefibrillatorPanel from "../../defibrillator/components/DefibrillatorPanel.vue";
 import { useMonitorRoom } from "../../room/composable/useMonitorRoom.ts";
 import { useDefibStore } from "../../defibrillator/stores/defibStore.ts";
 import { useRoomStore } from "../../room/stores/roomStore.ts";
+import { useMonitorSettingsStore } from "../../lector/stores/monitorSettingsStore.ts";
 
 const props = defineProps<{
   roomCode?: string;
@@ -15,7 +22,10 @@ const props = defineProps<{
 const defibStore = useDefibStore();
 const roomStore = useRoomStore();
 const monitorRoom = useMonitorRoom();
+const monitorSettingsStore = useMonitorSettingsStore();
 const showDefibrillator = ref(false);
+let unsubscribeSettings: (() => void) | undefined;
+let settingsSyncRevision = 0;
 const effectiveRoomCode = computed(
   () =>
     props.roomCode?.trim() ||
@@ -29,6 +39,44 @@ watch(effectiveRoomCode, resetChannelActive, { immediate: true });
 function toggleDefibrillator(): void {
   showDefibrillator.value = !showDefibrillator.value;
 }
+
+async function syncMonitorSettings(code: string | undefined): Promise<void> {
+  const revision = ++settingsSyncRevision;
+  unsubscribeSettings?.();
+  unsubscribeSettings = undefined;
+  if (!code) {
+    monitorSettingsStore.settings = createDefaultMonitorSettings();
+    monitorSettingsStore.error = null;
+    return;
+  }
+
+  let latestRealtimeSettings: MonitorSettings | undefined;
+  unsubscribeSettings = subscribeTopic<MonitorSettings>(
+    monitorTopic(code, "monitor-settings-changed"),
+    (settings) => {
+      if (revision !== settingsSyncRevision) return;
+      latestRealtimeSettings = settings;
+      monitorSettingsStore.settings = settings;
+      monitorSettingsStore.error = null;
+    },
+  );
+
+  try {
+    await monitorSettingsStore.loadSettings(code);
+  } catch {
+    // De standaardmonitor blijft staan wanneer instellingen niet beschikbaar zijn.
+  }
+
+  if (revision !== settingsSyncRevision) return;
+  if (latestRealtimeSettings) {
+    monitorSettingsStore.settings = latestRealtimeSettings;
+    monitorSettingsStore.error = null;
+  }
+}
+
+watch(effectiveRoomCode, (code) => void syncMonitorSettings(code), {
+  immediate: true,
+});
 
 onUnmounted(() => {
   defibStore.cancelCharge();
@@ -52,6 +100,7 @@ onUnmounted(() => {
       </div>
 
       <button
+        v-if="!monitorSettingsStore.settings.showControlsPanel"
         type="button"
         data-testid="toggle-defibrillator"
         :aria-pressed="showDefibrillator"
@@ -67,7 +116,20 @@ onUnmounted(() => {
       </button>
     </div>
 
-    <PatientMonitorGrid :show-defibrillator="showDefibrillator">
+    <p
+      v-if="monitorSettingsStore.error"
+      role="status"
+      class="shrink-0 border-b border-[#ae9a64]/40 bg-[#141418] px-5 py-2 text-xs text-[#e4e4e7]"
+    >
+      Monitorinstellingen niet opgehaald; de standaardweergave wordt getoond.
+    </p>
+
+    <PatientMonitorGrid
+      :settings="monitorSettingsStore.settings"
+      :show-defibrillator="
+        showDefibrillator && !monitorSettingsStore.settings.showControlsPanel
+      "
+    >
       <template #defibrillator>
         <DefibrillatorPanel :room-code="effectiveRoomCode" />
       </template>

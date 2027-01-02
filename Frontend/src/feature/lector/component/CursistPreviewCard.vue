@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { connected } from "../../../websocket/stompClient.ts";
+import type { MonitorSettings } from "../../room/types/room.ts";
 import PatientMonitorGrid from "../../waveform/components/PatientMonitorGrid.vue";
+import DefibrillatorPanel from "../../defibrillator/components/DefibrillatorPanel.vue";
 
 const STAGE_WIDTH = 1120;
 const STAGE_HEIGHT = 700;
 
 const props = defineProps<{
   collapsed: boolean;
+  settings: MonitorSettings;
 }>();
 
 const emit = defineEmits<{
@@ -129,7 +132,21 @@ onUnmounted(() => {
           transform: `translate(-50%, -50%) scale(${scale})`,
         }"
       >
-        <PatientMonitorGrid :preview="true" class="h-full w-full" />
+        <PatientMonitorGrid
+          :preview="true"
+          :settings="settings"
+          class="h-full w-full"
+        >
+          <template #defibrillator>
+            <div
+              inert
+              aria-hidden="true"
+              class="pointer-events-none h-full"
+            >
+              <DefibrillatorPanel />
+            </div>
+          </template>
+        </PatientMonitorGrid>
       </div>
     </div>
   </section>

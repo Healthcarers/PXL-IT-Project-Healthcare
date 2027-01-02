@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import CursistPreviewCard from "../component/CursistPreviewCard.vue";
+import MonitorSettingsMenu from "../component/MonitorSettingsMenu.vue";
 import ConfirmModal from "../../../components/ConfirmModal.vue";
 import LectorTopbar from "../component/LectorTopbar.vue";
 import FeedbackView from "./FeedbackView.vue";
@@ -10,6 +11,8 @@ import { useAuthStore } from "../../login/store/Authstore.ts";
 import { provideMonitorRoom } from "../../room/composable/useMonitorRoom.ts";
 import ScenarioPlaybackCard from "../../scenario/components/ScenarioPlaybackCard.vue";
 import ParametersPanel from "../../parameters/views/ParametersPanel.vue";
+import { useMonitorSettingsStore } from "../stores/monitorSettingsStore.ts";
+import type { MonitorSettings } from "../../room/types/room.ts";
 import {
   roomSimulationService,
   type RhythmInfo,
@@ -51,6 +54,8 @@ const activeRhythm = ref<RhythmInfo | null>(null);
 const rhythmBusy = ref(false);
 const rhythmError = ref<string | null>(null);
 const returningToCreate = ref(false);
+const monitorSettingsStore = useMonitorSettingsStore();
+const monitorSettingsMenuOpen = ref(false);
 
 let participantsPollInterval: ReturnType<typeof setInterval> | null = null;
 let pollingParticipants = false;
@@ -137,6 +142,11 @@ async function initializeDashboard() {
     }
 
     await loadParticipants(props.code);
+    try {
+      await monitorSettingsStore.loadSettings(props.code);
+    } catch {
+      // De standaardmonitor blijft staan wanneer instellingen niet beschikbaar zijn.
+    }
     void loadAvailableRhythms();
     startParticipantsPolling();
   } catch {
@@ -173,6 +183,20 @@ async function handleSelectRhythm(type: string) {
     rhythmError.value = "Het hartritme kon niet worden aangepast.";
   } finally {
     rhythmBusy.value = false;
+  }
+}
+
+async function handleSaveMonitorSettings(settings: MonitorSettings) {
+  if (
+    monitorSettingsStore.loading ||
+    closingRoom.value ||
+    returningToCreate.value
+  ) return;
+  try {
+    await monitorSettingsStore.updateSettings(props.code, settings);
+    monitorSettingsMenuOpen.value = false;
+  } catch {
+    // De foutmelding wordt in het monitorinstellingenmenu weergegeven.
   }
 }
 
@@ -215,14 +239,17 @@ async function toggleFeedbackPanel() {
   try {
     const roomParticipants = await loadParticipants(props.code);
     const ownerId = currentRoom.value?.ownerId ?? authStore.person?.id;
-    if (!roomParticipants.some((participant) => participant.userId !== ownerId)) {
+    if (
+      !roomParticipants.some((participant) => participant.userId !== ownerId)
+    ) {
       feedbackNotice.value = "Er zijn geen cursisten in deze room";
       return;
     }
 
     feedbackOpen.value = true;
   } catch {
-    if (!error.value) error.value = "De cursisten konden niet worden opgehaald.";
+    if (!error.value)
+      error.value = "De cursisten konden niet worden opgehaald.";
   }
 }
 
@@ -305,7 +332,11 @@ onUnmounted(() => {
           <div
             data-testid="preview-feedback-slot"
             class="min-h-0"
-            :class="feedbackOpen || !previewCollapsed ? 'h-[clamp(380px,52vh,500px)]' : 'h-auto'"
+            :class="
+              feedbackOpen || !previewCollapsed
+                ? 'h-[clamp(380px,52vh,500px)]'
+                : 'h-auto'
+            "
           >
             <FeedbackView
               v-if="feedbackOpen"
@@ -316,6 +347,7 @@ onUnmounted(() => {
             <CursistPreviewCard
               v-else
               :collapsed="previewCollapsed"
+              :settings="monitorSettingsStore.settings"
               @toggle-collapse="previewCollapsed = !previewCollapsed"
             />
           </div>
@@ -326,6 +358,15 @@ onUnmounted(() => {
             @update:vitals="parameters = { ...parameters, ...$event }"
             @update:scenario-id="activeScenarioId = $event"
             @update:rhythm="activeRhythm = $event"
+          />
+
+          <MonitorSettingsMenu
+            v-model:open="monitorSettingsMenuOpen"
+            :settings="monitorSettingsStore.settings"
+            :loading="monitorSettingsStore.loading"
+            :disabled="closingRoom || returningToCreate"
+            :error="monitorSettingsStore.error"
+            @save="handleSaveMonitorSettings"
           />
         </div>
 

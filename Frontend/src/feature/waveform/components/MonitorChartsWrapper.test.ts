@@ -30,11 +30,17 @@ vi.mock('./SpO2Panel.vue', () => ({ default: stubPanel('spo2-panel', 'SpO2') }))
 vi.mock('./Etco2Panel.vue', () => ({ default: stubPanel('etco2-panel', 'EtCO2') }))
 vi.mock('./IbpPanel.vue', () => ({ default: stubPanel('ibp-panel', 'IBP') }))
 
+const defaultSettings = {
+  graphs: { ecg: true, spo2: true, etco2: true, ibp: true },
+  numericValues: { ecg: true, spo2: true, etco2: true, ibp: true },
+  showControlsPanel: false,
+}
+
 describe('MonitorChartsWrapper.vue', () => {
   it('shows all 4 waveform panels in monitor mode', () => {
     const wrapper = mount(MonitorChartsWrapper, {
       attachTo: document.body,
-      props: { showDefibrillator: false },
+      props: { showDefibrillator: false, settings: defaultSettings },
       slots: {
         defibrillator: '<div data-testid="defib-slot">Defib</div>',
       },
@@ -50,10 +56,47 @@ describe('MonitorChartsWrapper.vue', () => {
     wrapper.unmount()
   })
 
+  it('hides unselected waveform panels and pauses their buffers', () => {
+    const wrapper = mount(MonitorChartsWrapper, {
+      attachTo: document.body,
+      props: {
+        settings: {
+          ...defaultSettings,
+          graphs: { ecg: true, spo2: true, etco2: true, ibp: false },
+        },
+      },
+    })
+
+    expect(wrapper.get('[data-testid="ecg-panel"]').isVisible()).toBe(true)
+    expect(wrapper.get('[data-testid="spo2-panel"]').isVisible()).toBe(true)
+    expect(wrapper.get('[data-testid="etco2-panel"]').isVisible()).toBe(true)
+    expect(wrapper.find('[data-testid="ibp-panel"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="ibp-panel"]').isVisible()).toBe(false)
+    expect(wrapper.get('[data-testid="ibp-panel"]').attributes('data-paused')).toBe('true')
+
+    wrapper.unmount()
+  })
+
+  it('gives an ECG and one selected secondary graph equal space', () => {
+    const wrapper = mount(MonitorChartsWrapper, {
+      props: {
+        settings: {
+          ...defaultSettings,
+          graphs: { ecg: true, spo2: true, etco2: false, ibp: false },
+        },
+      },
+    })
+
+    expect((wrapper.get('[data-testid="ecg-panel"]').element as HTMLElement).style.flexGrow).toBe('1')
+    expect((wrapper.get('[data-testid="secondary-charts"]').element as HTMLElement).style.flexGrow).toBe('1')
+
+    wrapper.unmount()
+  })
+
   it('keeps background waveform panels mounted via v-show while displaying defibrillator slot', () => {
     const wrapper = mount(MonitorChartsWrapper, {
       attachTo: document.body,
-      props: { showDefibrillator: true },
+      props: { showDefibrillator: true, settings: defaultSettings },
       slots: {
         defibrillator: '<div data-testid="defib-slot">Defib</div>',
       },
@@ -79,7 +122,11 @@ describe('MonitorChartsWrapper.vue', () => {
 
   it('forwards preview prop to all waveform panels', () => {
     const wrapper = mount(MonitorChartsWrapper, {
-      props: { preview: true, showDefibrillator: false },
+      props: {
+        preview: true,
+        showDefibrillator: false,
+        settings: defaultSettings,
+      },
     })
 
     for (const testId of ['ecg-panel', 'spo2-panel', 'etco2-panel', 'ibp-panel']) {

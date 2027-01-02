@@ -1,17 +1,16 @@
 
 package be.pxl.healthcareapi.room.controller;
 
+import be.pxl.healthcareapi.room.dto.*;
 import be.pxl.healthcareapi.websocket.WebSocketConfig;
 import be.pxl.healthcareapi.room.domein.Room;
 import be.pxl.healthcareapi.room.domein.RoomParticipant;
-import be.pxl.healthcareapi.room.dto.RoomParticipantResponse;
-import be.pxl.healthcareapi.room.dto.RoomResponse;
-import be.pxl.healthcareapi.room.dto.RoomScenarioResponse;
 import be.pxl.healthcareapi.exception.BadRequestException;
 import be.pxl.healthcareapi.room.services.RoomService;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;

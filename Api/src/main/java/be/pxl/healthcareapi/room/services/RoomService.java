@@ -10,6 +10,7 @@ import be.pxl.healthcareapi.room.dto.RoomScenarioResponse;
 import be.pxl.healthcareapi.authentication.repository.PersonRepository;
 import be.pxl.healthcareapi.room.repository.RoomRepository;
 import be.pxl.healthcareapi.scenario.repository.ScenarioRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,25 +27,14 @@ import java.util.stream.Collectors;
 import be.pxl.healthcareapi.exception.NotFoundException;
 
 @Service
+@RequiredArgsConstructor
 public class RoomService {
 
     private final RoomRepository roomRepository;
-
     private final RoomParticipantRepository roomParticipantRepository;
-
     private final PersonRepository personRepository;
     private final ScenarioRepository scenarioRepository;
     private final RoomSimulationOperations simulations;
-
-    public RoomService(RoomRepository roomRepository, RoomParticipantRepository roomParticipantRepository,
-                       PersonRepository personRepository, ScenarioRepository scenarioRepository,
-                       RoomSimulationOperations simulations) {
-        this.roomRepository = roomRepository;
-        this.roomParticipantRepository = roomParticipantRepository;
-        this.personRepository = personRepository;
-        this.scenarioRepository = scenarioRepository;
-        this.simulations = simulations;
-    }
 
     @Transactional
     public Room createRoom(String name, String description, UUID ownerId) {

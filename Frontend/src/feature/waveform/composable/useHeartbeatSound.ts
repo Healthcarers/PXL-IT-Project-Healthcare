@@ -1,4 +1,4 @@
-import { computed, onUnmounted, watch } from "vue";
+import { computed, onUnmounted, toValue, watch, type MaybeRefOrGetter } from "vue";
 import { subscribeTopic } from "../../../websocket/stompClient";
 import {
   audioNow,
@@ -35,10 +35,11 @@ export function spo2ToFrequency(
   return baseHz * Math.pow(2, semitones / 12);
 }
 
-export function useHeartbeatSound() {
+export function useHeartbeatSound(paused: MaybeRefOrGetter<boolean> = false) {
   const { active } = useChannelActive("ecg");
   const { vitals } = useVitals();
   const bpm = computed(() => vitals.value?.heartRate ?? null);
+  const isPaused = computed(() => toValue(paused));
 
   // Fall back to the normal reading until the first vitals message arrives.
   const spo2 = computed(() => vitals.value?.spo2 ?? NORMAL_SPO2);
@@ -59,6 +60,7 @@ export function useHeartbeatSound() {
       const unsubscribe = subscribeTopic<WaveformChunk>(
         monitorTopic(code, "waveform/ecg"),
         (chunk) => {
+          if (isPaused.value) return;
           const n = chunk.samples.length;
           if (n === 0 || !isAudioRunning()) return;
 
@@ -85,10 +87,10 @@ export function useHeartbeatSound() {
   );
 
   watch(
-    [active, flatline],
-    ([on, isFlat]) => {
-      if (on) ensureAudio();
-      if (on && isFlat) startFlatline();
+    [active, flatline, isPaused],
+    ([on, isFlat, paused]) => {
+      if (on && !paused) ensureAudio();
+      if (on && !paused && isFlat) startFlatline();
       else stopFlatline();
     },
     { immediate: true },

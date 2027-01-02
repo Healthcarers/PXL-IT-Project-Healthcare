@@ -7,15 +7,24 @@ import { defibrillatorService } from "../../defibrillator/services/defibrillator
 import { provideMonitorRoom } from "../../room/composable/useMonitorRoom.ts";
 import { CHARGE_DURATION_MS, useDefibStore } from "../../defibrillator/stores/defibStore.ts";
 import { useRoomStore } from "../../room/stores/roomStore.ts";
+import { useMonitorSettingsStore } from "../../lector/stores/monitorSettingsStore.ts";
+import {
+  createDefaultMonitorSettings,
+  type MonitorSettings,
+} from "../../room/types/room.ts";
 import {
   resetChannelActive,
   useChannelActive,
 } from "../../../websocket/useChannelActive.ts";
 import CursistDashboard from "./CursistDashboard.vue";
 
+const { subscribeTopicMock } = vi.hoisted(() => ({
+  subscribeTopicMock: vi.fn(),
+}));
+
 vi.mock("../../../websocket/stompClient.ts", () => ({
   connected: ref(true),
-  subscribeTopic: vi.fn(() => vi.fn()),
+  subscribeTopic: subscribeTopicMock,
 }));
 
 vi.mock("../../vitals/composable/useVitals.ts", () => ({
@@ -37,11 +46,53 @@ describe("CursistDashboard.vue", () => {
     setActivePinia(createPinia());
     vi.restoreAllMocks();
     resetChannelActive();
+    subscribeTopicMock.mockClear();
+    vi.spyOn(useMonitorSettingsStore(), "loadSettings").mockResolvedValue(
+      createDefaultMonitorSettings(),
+    );
   });
 
   afterEach(() => {
     useDefibStore().cancelCharge();
     vi.useRealTimers();
+  });
+
+  it("applies monitor settings received from the room WebSocket", async () => {
+    const Host = defineComponent({
+      components: { CursistDashboard },
+      setup() {
+        provideMonitorRoom(() => "RM42");
+        return {};
+      },
+      template: "<CursistDashboard />",
+    });
+    const wrapper = mount(Host);
+    await vi.dynamicImportSettled();
+    await flushPromises();
+
+    const subscription = subscribeTopicMock.mock.calls.find(([topic]) =>
+      String(topic).endsWith("/monitor-settings-changed"),
+    );
+    expect(subscription).toBeDefined();
+    const onSettingsChanged = subscription?.[1] as
+      | ((settings: MonitorSettings) => void)
+      | undefined;
+    const settings: MonitorSettings = {
+      graphs: { ecg: true, spo2: false, etco2: false, ibp: false },
+      numericValues: { ecg: false, spo2: true, etco2: true, ibp: true },
+      showControlsPanel: true,
+    };
+
+    onSettingsChanged?.(settings);
+    await flushPromises();
+
+    expect(useMonitorSettingsStore().settings).toEqual(settings);
+    expect(wrapper.find('[data-testid="toggle-defibrillator"]').exists()).toBe(
+      false,
+    );
+    expect(wrapper.find('[aria-label="Bedieningspaneel"]').exists()).toBe(true);
+
+    wrapper.unmount();
   });
 
   it("toggles between monitor and defibrillator view while preserving selected joules", async () => {

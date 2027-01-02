@@ -1,6 +1,44 @@
 import type { VitalsResponse } from "../../vitals/type/vitals";
 
 export type RoomStatus = "OPEN" | "STARTED" | "CLOSED";
+export type MonitorLayout =
+  | "STANDARD_4_GRAPHS"
+  | "THREE_GRAPHS"
+  | "MONITOR_WITH_CONTROLS";
+
+export interface MonitorSettings {
+  graphs: {
+    ecg: boolean;
+    spo2: boolean;
+    etco2: boolean;
+    ibp: boolean;
+  };
+  numericValues: {
+    ecg: boolean;
+    spo2: boolean;
+    etco2: boolean;
+    ibp: boolean;
+  };
+  showControlsPanel: boolean;
+}
+
+export function createDefaultMonitorSettings(): MonitorSettings {
+  return {
+    graphs: {
+      ecg: true,
+      spo2: true,
+      etco2: true,
+      ibp: true,
+    },
+    numericValues: {
+      ecg: true,
+      spo2: true,
+      etco2: true,
+      ibp: true,
+    },
+    showControlsPanel: false,
+  };
+}
 
 export interface RoomScenario {
   id: string;
