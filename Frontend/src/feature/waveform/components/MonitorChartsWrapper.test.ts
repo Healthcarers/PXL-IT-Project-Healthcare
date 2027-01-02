@@ -77,6 +77,22 @@ describe('MonitorChartsWrapper.vue', () => {
     wrapper.unmount()
   })
 
+  it('gives an ECG and one selected secondary graph equal space', () => {
+    const wrapper = mount(MonitorChartsWrapper, {
+      props: {
+        settings: {
+          ...defaultSettings,
+          graphs: { ecg: true, spo2: true, etco2: false, ibp: false },
+        },
+      },
+    })
+
+    expect((wrapper.get('[data-testid="ecg-panel"]').element as HTMLElement).style.flexGrow).toBe('1')
+    expect((wrapper.get('[data-testid="secondary-charts"]').element as HTMLElement).style.flexGrow).toBe('1')
+
+    wrapper.unmount()
+  })
+
   it('keeps background waveform panels mounted via v-show while displaying defibrillator slot', () => {
     const wrapper = mount(MonitorChartsWrapper, {
       attachTo: document.body,
