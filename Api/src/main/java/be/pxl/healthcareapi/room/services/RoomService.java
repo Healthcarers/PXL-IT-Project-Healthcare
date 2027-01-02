@@ -1,7 +1,6 @@
 package be.pxl.healthcareapi.room.services;
 
 import be.pxl.healthcareapi.room.domein.Room;
-import be.pxl.healthcareapi.room.domein.MonitorLayout;
 import be.pxl.healthcareapi.room.domein.RoomStatus;
 import be.pxl.healthcareapi.scenario.domein.Scenario;
 import be.pxl.healthcareapi.scenario.domein.ScenarioStatus;
@@ -11,6 +10,7 @@ import be.pxl.healthcareapi.room.dto.RoomScenarioResponse;
 import be.pxl.healthcareapi.authentication.repository.PersonRepository;
 import be.pxl.healthcareapi.room.repository.RoomRepository;
 import be.pxl.healthcareapi.scenario.repository.ScenarioRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,25 +27,14 @@ import java.util.stream.Collectors;
 import be.pxl.healthcareapi.exception.NotFoundException;
 
 @Service
+@RequiredArgsConstructor
 public class RoomService {
 
     private final RoomRepository roomRepository;
-
     private final RoomParticipantRepository roomParticipantRepository;
-
     private final PersonRepository personRepository;
     private final ScenarioRepository scenarioRepository;
     private final RoomSimulationOperations simulations;
-
-    public RoomService(RoomRepository roomRepository, RoomParticipantRepository roomParticipantRepository,
-                       PersonRepository personRepository, ScenarioRepository scenarioRepository,
-                       RoomSimulationOperations simulations) {
-        this.roomRepository = roomRepository;
-        this.roomParticipantRepository = roomParticipantRepository;
-        this.personRepository = personRepository;
-        this.scenarioRepository = scenarioRepository;
-        this.simulations = simulations;
-    }
 
     @Transactional
     public Room createRoom(String name, String description, UUID ownerId) {
@@ -241,32 +230,6 @@ public class RoomService {
         Room room = getRoomByCode(code);
 
         return toRoomResponse(room);
-    }
-
-    @Transactional(readOnly = true)
-    public MonitorLayout getMonitorLayout(String code) {
-        return getRoomByCode(code).getMonitorLayout();
-    }
-
-    @Transactional
-    public MonitorLayout updateMonitorLayout(String code, UUID userId, MonitorLayout monitorLayout) {
-        Room room = findRoomForUpdate(code);
-
-        if (!room.getOwnerId().equals(userId)) {
-            throw new AccessDeniedException(
-                    "Alleen de host kan de layout van het cursistscherm wijzigen."
-            );
-        }
-
-        if (room.getStatus() == RoomStatus.CLOSED) {
-            throw new IllegalStateException(
-                    "De layout van een gesloten room kan niet worden gewijzigd."
-            );
-        }
-
-        room.updateMonitorLayout(monitorLayout);
-        roomRepository.save(room);
-        return room.getMonitorLayout();
     }
 
     private RoomResponse toRoomResponse(Room room) {

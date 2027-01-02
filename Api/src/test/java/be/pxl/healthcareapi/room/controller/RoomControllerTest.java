@@ -5,7 +5,6 @@ import be.pxl.healthcareapi.room.controller.RoomController;
 import be.pxl.healthcareapi.room.domein.Room;
 import be.pxl.healthcareapi.room.domein.RoomParticipant;
 import be.pxl.healthcareapi.room.domein.RoomStatus;
-import be.pxl.healthcareapi.room.domein.MonitorLayout;
 import be.pxl.healthcareapi.room.dto.RoomParticipantResponse;
 import be.pxl.healthcareapi.room.dto.RoomResponse;
 import be.pxl.healthcareapi.exception.NotFoundException;
@@ -23,7 +22,6 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.mockito.Mockito.*;
-import static org.mockito.ArgumentMatchers.any;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -103,41 +101,6 @@ class RoomControllerTest {
                 .andExpect(jsonPath("$.ownerId").value(ownerId.toString()))
                 .andExpect(jsonPath("$.participantCount").value(3))
                 .andExpect(jsonPath("$.status").value("OPEN"));
-    }
-
-    @Test
-    void getMonitorLayoutReturnsRoomLayout() throws Exception {
-        when(roomService.getMonitorLayout("ABC123"))
-                .thenReturn(MonitorLayout.THREE_GRAPHS);
-
-        mockMvc.perform(get("/api/rooms/ABC123/layout")
-                        .with(user("testuser")))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.layout").value("THREE_GRAPHS"));
-    }
-
-    @Test
-    void updateMonitorLayoutReturnsUpdatedLayoutAndBroadcastsIt() throws Exception {
-        when(roomService.updateMonitorLayout(
-                "ABC123",
-                ownerId,
-                MonitorLayout.MONITOR_WITH_CONTROLS
-        )).thenReturn(MonitorLayout.MONITOR_WITH_CONTROLS);
-
-        mockMvc.perform(patch("/api/rooms/ABC123/layout")
-                        .with(jwt().jwt(jwt -> jwt.subject(ownerId.toString())))
-                        .with(csrf())
-                        .contentType("application/json")
-                        .content("""
-                                {"layout":"MONITOR_WITH_CONTROLS"}
-                                """))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.layout").value("MONITOR_WITH_CONTROLS"));
-
-        verify(messaging).convertAndSend(
-                "/topic/rooms/ABC123/layout-changed",
-                new RoomController.MonitorLayoutResponse(MonitorLayout.MONITOR_WITH_CONTROLS)
-        );
     }
 
     @Test

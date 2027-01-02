@@ -3,13 +3,16 @@ import { computed, onUnmounted, ref, watch } from "vue";
 import { connected } from "../../../websocket/stompClient.ts";
 import { subscribeTopic } from "../../../websocket/stompClient.ts";
 import { monitorTopic } from "../../room/composable/useMonitorRoom.ts";
-import type { MonitorLayout } from "../../room/types/room.ts";
+import {
+  createDefaultMonitorSettings,
+  type MonitorSettings,
+} from "../../room/types/room.ts";
 import PatientMonitorGrid from "../../waveform/components/PatientMonitorGrid.vue";
 import DefibrillatorPanel from "../../defibrillator/components/DefibrillatorPanel.vue";
 import { useMonitorRoom } from "../../room/composable/useMonitorRoom.ts";
 import { useDefibStore } from "../../defibrillator/stores/defibStore.ts";
 import { useRoomStore } from "../../room/stores/roomStore.ts";
-import { useMonitorLayoutStore } from "../../lector/stores/monitorLayoutStore.ts";
+import { useMonitorSettingsStore } from "../../lector/stores/monitorSettingsStore.ts";
 
 const props = defineProps<{
   roomCode?: string;
@@ -18,10 +21,10 @@ const props = defineProps<{
 const defibStore = useDefibStore();
 const roomStore = useRoomStore();
 const monitorRoom = useMonitorRoom();
-const layoutStore = useMonitorLayoutStore();
+const monitorSettingsStore = useMonitorSettingsStore();
 const showDefibrillator = ref(false);
-let unsubscribeLayout: (() => void) | undefined;
-let layoutSyncRevision = 0;
+let unsubscribeSettings: (() => void) | undefined;
+let settingsSyncRevision = 0;
 const effectiveRoomCode = computed(
   () =>
     props.roomCode?.trim() ||
@@ -34,32 +37,47 @@ function toggleDefibrillator(): void {
   showDefibrillator.value = !showDefibrillator.value;
 }
 
-async function syncLayout(code: string | undefined): Promise<void> {
-  const revision = ++layoutSyncRevision;
-  unsubscribeLayout?.();
-  unsubscribeLayout = undefined;
-  if (!code) return;
-
-  try {
-    await layoutStore.loadLayout(code);
-  } catch {
-    // De standaardlayout wordt behouden wanneer de layout niet tijdelijk beschikbaar is.
+async function syncMonitorSettings(code: string | undefined): Promise<void> {
+  const revision = ++settingsSyncRevision;
+  unsubscribeSettings?.();
+  unsubscribeSettings = undefined;
+  if (!code) {
+    monitorSettingsStore.settings = createDefaultMonitorSettings();
+    monitorSettingsStore.error = null;
+    return;
   }
 
-  if (revision !== layoutSyncRevision) return;
-  unsubscribeLayout = subscribeTopic<{ layout: MonitorLayout }>(
-    monitorTopic(code, "layout-changed"),
-    ({ layout }) => {
-      layoutStore.layout = layout;
+  let latestRealtimeSettings: MonitorSettings | undefined;
+  unsubscribeSettings = subscribeTopic<MonitorSettings>(
+    monitorTopic(code, "monitor-settings-changed"),
+    (settings) => {
+      if (revision !== settingsSyncRevision) return;
+      latestRealtimeSettings = settings;
+      monitorSettingsStore.settings = settings;
+      monitorSettingsStore.error = null;
     },
   );
+
+  try {
+    await monitorSettingsStore.loadSettings(code);
+  } catch {
+    // De standaardmonitor blijft staan wanneer instellingen niet beschikbaar zijn.
+  }
+
+  if (revision !== settingsSyncRevision) return;
+  if (latestRealtimeSettings) {
+    monitorSettingsStore.settings = latestRealtimeSettings;
+    monitorSettingsStore.error = null;
+  }
 }
 
-watch(effectiveRoomCode, (code) => void syncLayout(code), { immediate: true });
+watch(effectiveRoomCode, (code) => void syncMonitorSettings(code), {
+  immediate: true,
+});
 
 onUnmounted(() => {
-  layoutSyncRevision++;
-  unsubscribeLayout?.();
+  settingsSyncRevision++;
+  unsubscribeSettings?.();
   defibStore.cancelCharge();
 });
 </script>
@@ -81,7 +99,7 @@ onUnmounted(() => {
       </div>
 
       <button
-        v-if="layoutStore.layout !== 'MONITOR_WITH_CONTROLS'"
+        v-if="!monitorSettingsStore.settings.showControlsPanel"
         type="button"
         data-testid="toggle-defibrillator"
         :aria-pressed="showDefibrillator"
@@ -98,17 +116,17 @@ onUnmounted(() => {
     </div>
 
     <p
-      v-if="layoutStore.error"
+      v-if="monitorSettingsStore.error"
       role="status"
       class="shrink-0 border-b border-[#ae9a64]/40 bg-[#141418] px-5 py-2 text-xs text-[#e4e4e7]"
     >
-      Schermlayout niet opgehaald; de standaardweergave wordt getoond.
+      Monitorinstellingen niet opgehaald; de standaardweergave wordt getoond.
     </p>
 
     <PatientMonitorGrid
-      :layout="layoutStore.layout"
+      :settings="monitorSettingsStore.settings"
       :show-defibrillator="
-        showDefibrillator && layoutStore.layout !== 'MONITOR_WITH_CONTROLS'
+        showDefibrillator && !monitorSettingsStore.settings.showControlsPanel
       "
     >
       <template #defibrillator>

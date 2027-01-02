@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { computed, effectScope, nextTick, ref } from "vue";
+import {
+  computed,
+  effectScope,
+  nextTick,
+  ref,
+  type MaybeRefOrGetter,
+} from "vue";
 import type { WaveformChunk } from "../type/waveform";
 import { useHeartbeatSound, spo2ToFrequency } from "./useHeartbeatSound";
 
@@ -86,10 +92,10 @@ function streamSpikes(
 
 const beepCount = () => stubs.audio.scheduleBeep.mock.calls.length;
 
-function mountComposable() {
+function mountComposable(paused: MaybeRefOrGetter<boolean> = false) {
   const scope = effectScope();
   stubs.unmountHooks.push(() => scope.stop());
-  scope.run(() => useHeartbeatSound());
+  scope.run(() => useHeartbeatSound(paused));
 }
 
 beforeEach(() => {
@@ -218,6 +224,22 @@ describe("spo2ToFrequency", () => {
 });
 
 describe("gating", () => {
+  it("does not play ECG sounds while the graph is hidden", async () => {
+    const paused = ref(true);
+    mountComposable(paused);
+
+    deliver(0, spikeAt(4));
+
+    expect(stubs.audio.ensureAudio).not.toHaveBeenCalled();
+    expect(beepCount()).toBe(0);
+
+    paused.value = false;
+    await nextTick();
+    deliver(CHUNK, spikeAt(4));
+
+    expect(beepCount()).toBe(1);
+  });
+
   it("does not schedule beats while the ECG is inactive", () => {
     active.value = false;
     mountComposable();

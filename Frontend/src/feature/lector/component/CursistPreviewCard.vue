@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { connected } from "../../../websocket/stompClient.ts";
-import type { MonitorLayout } from "../../room/types/room.ts";
+import type { MonitorSettings } from "../../room/types/room.ts";
 import PatientMonitorGrid from "../../waveform/components/PatientMonitorGrid.vue";
 import DefibrillatorPanel from "../../defibrillator/components/DefibrillatorPanel.vue";
 
@@ -10,7 +10,7 @@ const STAGE_HEIGHT = 700;
 
 const props = defineProps<{
   collapsed: boolean;
-  layout: MonitorLayout;
+  settings: MonitorSettings;
 }>();
 
 const emit = defineEmits<{
@@ -134,7 +134,7 @@ onUnmounted(() => {
       >
         <PatientMonitorGrid
           :preview="true"
-          :layout="layout"
+          :settings="settings"
           class="h-full w-full"
         >
           <template #defibrillator>

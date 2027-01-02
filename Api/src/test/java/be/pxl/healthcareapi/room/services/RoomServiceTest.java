@@ -4,7 +4,6 @@ package be.pxl.healthcareapi.room.services;
 import be.pxl.healthcareapi.room.domein.Room;
 import be.pxl.healthcareapi.room.domein.RoomParticipant;
 import be.pxl.healthcareapi.room.domein.RoomStatus;
-import be.pxl.healthcareapi.room.domein.MonitorLayout;
 import be.pxl.healthcareapi.room.dto.RoomResponse;
 import be.pxl.healthcareapi.exception.NotFoundException;
 import be.pxl.healthcareapi.authentication.repository.PersonRepository;
@@ -246,40 +245,6 @@ class RoomServiceTest {
         assertEquals(3, result.participantCount());
 
         verify(roomParticipantRepository).countByRoomId(room.getId());
-    }
-
-    @Test
-    void updateMonitorLayoutSavesSelectedLayoutForRoomOwner() {
-        Room room = new Room("ABC123", "Test room", ownerId);
-        when(roomRepository.findForUpdate("ABC123")).thenReturn(Optional.of(room));
-        when(roomRepository.save(room)).thenReturn(room);
-
-        MonitorLayout result = roomService.updateMonitorLayout(
-                "ABC123",
-                ownerId,
-                MonitorLayout.MONITOR_WITH_CONTROLS
-        );
-
-        assertEquals(MonitorLayout.MONITOR_WITH_CONTROLS, result);
-        assertEquals(MonitorLayout.MONITOR_WITH_CONTROLS, room.getMonitorLayout());
-        verify(roomRepository).save(room);
-    }
-
-    @Test
-    void updateMonitorLayoutRejectsNonOwner() {
-        Room room = new Room("ABC123", "Test room", ownerId);
-        when(roomRepository.findForUpdate("ABC123")).thenReturn(Optional.of(room));
-
-        assertThrows(
-                org.springframework.security.access.AccessDeniedException.class,
-                () -> roomService.updateMonitorLayout(
-                        "ABC123",
-                        UUID.randomUUID(),
-                        MonitorLayout.THREE_GRAPHS
-                )
-        );
-
-        verify(roomRepository, never()).save(any(Room.class));
     }
 
     @Test

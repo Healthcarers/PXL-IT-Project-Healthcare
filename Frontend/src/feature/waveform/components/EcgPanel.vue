@@ -10,16 +10,24 @@ import { useVitals } from "../../vitals/composable/useVitals";
 const props = withDefaults(
   defineProps<{
     preview?: boolean;
+    paused?: boolean;
   }>(),
   {
     preview: false,
+    paused: false,
   },
 );
 
 const WINDOW_MS = 4000;
 const SAMPLE_RATE = 250;
 
-const { points, cursorX } = useSweepWaveform("ecg", WINDOW_MS, SAMPLE_RATE);
+const { points, cursorX } = useSweepWaveform(
+  "ecg",
+  WINDOW_MS,
+  SAMPLE_RATE,
+  40,
+  () => props.paused,
+);
 const { vitals } = useVitals();
 const yMax = computed(() => Math.max(2, (vitals.value?.ampScale ?? 1) * 1.1));
 const channel = useChannelActive("ecg");
@@ -34,7 +42,7 @@ const active = computed<boolean>({
 });
 
 if (!props.preview) {
-  useHeartbeatSound();
+  useHeartbeatSound(() => props.paused);
 }
 </script>
 

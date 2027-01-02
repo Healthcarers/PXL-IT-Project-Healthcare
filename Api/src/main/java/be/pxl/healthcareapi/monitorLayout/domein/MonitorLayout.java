@@ -1,4 +1,4 @@
-package be.pxl.healthcareapi.room.domein;
+package be.pxl.healthcareapi.monitorLayout.domein;
 
 public enum MonitorLayout {
     STANDARD_4_GRAPHS,

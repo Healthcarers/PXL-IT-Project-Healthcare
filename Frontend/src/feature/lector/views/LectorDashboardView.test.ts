@@ -9,7 +9,7 @@ import App from "../../../App.vue";
 import router from "../../../router/index.ts";
 import api from "../../login/services/refreshService.ts";
 import { useRoom } from "../../room/composable/useRoom.ts";
-import { useMonitorLayoutStore } from "../stores/monitorLayoutStore.ts";
+import { useMonitorSettingsStore } from "../stores/monitorSettingsStore.ts";
 import { useHeartbeatSound } from "../../waveform/composable/useHeartbeatSound.ts";
 import { useAuthStore } from "../../login/store/Authstore.ts";
 import type { Room, RoomParticipant } from "../../room/types/room.ts";
@@ -149,14 +149,14 @@ describe("LectorDashboardView.vue", () => {
     loadRoomMock.mockResolvedValue(startedRoom);
     loadParticipantsMock.mockResolvedValue(roomParticipants);
     closeRoomMock.mockResolvedValue({ ...startedRoom, status: "CLOSED" });
-    const layoutStore = useMonitorLayoutStore();
-    vi.spyOn(layoutStore, "loadLayout").mockImplementation(
-      async () => layoutStore.layout,
+    const monitorSettingsStore = useMonitorSettingsStore();
+    vi.spyOn(monitorSettingsStore, "loadSettings").mockImplementation(
+      async () => monitorSettingsStore.settings,
     );
-    vi.spyOn(layoutStore, "updateLayout").mockImplementation(
-      async (_code, layout) => {
-        layoutStore.layout = layout;
-        return layout;
+    vi.spyOn(monitorSettingsStore, "updateSettings").mockImplementation(
+      async (_code, settings) => {
+        monitorSettingsStore.settings = settings;
+        return settings;
       },
     );
 
@@ -208,19 +208,73 @@ describe("LectorDashboardView.vue", () => {
     });
   }
 
-  it("updates the live learner preview when the selected layout changes", async () => {
-    const layoutStore = useMonitorLayoutStore();
+  it("updates the live learner preview when the monitor settings change", async () => {
+    const monitorSettingsStore = useMonitorSettingsStore();
     const wrapper = mountDashboard();
     await flushPromises();
 
     expect(wrapper.find('[aria-label="Bedieningspaneel"]').exists()).toBe(false);
 
-    layoutStore.layout = "MONITOR_WITH_CONTROLS";
+    monitorSettingsStore.settings.showControlsPanel = true;
     await nextTick();
 
     const controlsPanel = wrapper.get('[aria-label="Bedieningspaneel"]');
     expect(controlsPanel.text()).toContain("Defibrillatie");
     expect(controlsPanel.get("[inert]").attributes("aria-hidden")).toBe("true");
+
+    wrapper.unmount();
+  });
+
+  it("toont grafiekkeuzes met numerieke waarden standaard aan en een schakelaar voor het bedieningspaneel", async () => {
+    const monitorSettingsStore = useMonitorSettingsStore();
+    const wrapper = mountDashboard();
+    await flushPromises();
+
+    await wrapper
+      .findAll("button")
+      .find((button) => button.text() === "Instellen")!
+      .trigger("click");
+
+    for (const graph of ["ecg", "spo2", "etco2", "ibp"]) {
+      expect(
+        (wrapper.get(`[data-testid="graph-${graph}"]`).element as HTMLInputElement)
+          .checked,
+      ).toBe(true);
+      expect(
+        (
+          wrapper.get(`[data-testid="numeric-values-${graph}"]`)
+            .element as HTMLInputElement
+        ).checked,
+      ).toBe(true);
+    }
+    expect(
+      (wrapper.get('[data-testid="controls-panel"]').element as HTMLInputElement)
+        .checked,
+    ).toBe(false);
+
+    await wrapper.get('[data-testid="graph-spo2"]').setValue(false);
+    expect(wrapper.get('[data-testid="numeric-values-spo2"]').attributes("disabled"))
+      .toBeDefined();
+    await wrapper.get('[data-testid="numeric-values-ecg"]').setValue(false);
+    await wrapper.get('[data-testid="controls-panel"]').setValue(true);
+    expect(monitorSettingsStore.settings.graphs.spo2).toBe(true);
+    await wrapper
+      .get('[role="dialog"]')
+      .findAll("button")
+      .find((button) => button.text() === "Opslaan")!
+      .trigger("click");
+    await flushPromises();
+
+    expect(monitorSettingsStore.updateSettings).toHaveBeenCalledWith(
+      "48K7QX",
+      {
+        graphs: { ecg: true, spo2: false, etco2: true, ibp: true },
+        numericValues: { ecg: false, spo2: true, etco2: true, ibp: true },
+        showControlsPanel: true,
+      },
+    );
+    expect(monitorSettingsStore.settings.graphs.spo2).toBe(false);
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
 
     wrapper.unmount();
   });

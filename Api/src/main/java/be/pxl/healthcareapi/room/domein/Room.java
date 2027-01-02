@@ -1,6 +1,8 @@
 
 package be.pxl.healthcareapi.room.domein;
 
+import be.pxl.healthcareapi.monitorLayout.domein.MonitorLayout;
+import be.pxl.healthcareapi.monitorLayout.domein.RoomMonitorSettings;
 import be.pxl.healthcareapi.scenario.domein.Scenario;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
@@ -48,6 +50,10 @@ public class Room {
     private MonitorLayout monitorLayout;
 
     @JsonIgnore
+    @Embedded
+    private RoomMonitorSettings monitorSettings;
+
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "scenario_id")
     @OnDelete(action = OnDeleteAction.SET_NULL)
@@ -69,6 +75,7 @@ public class Room {
         this.createdAt = LocalDateTime.now();
         this.status = RoomStatus.OPEN;
         this.monitorLayout = MonitorLayout.STANDARD_4_GRAPHS;
+        this.monitorSettings = RoomMonitorSettings.defaults();
     }
 
     public void close() {
@@ -90,12 +97,21 @@ public class Room {
 
     public void updateMonitorLayout(MonitorLayout monitorLayout) {
         this.monitorLayout = monitorLayout;
+        this.monitorSettings = RoomMonitorSettings.forLayout(monitorLayout);
+    }
+
+    public void updateMonitorSettings(RoomMonitorSettings monitorSettings) {
+        this.monitorSettings = monitorSettings;
+        this.monitorLayout = monitorSettings.toLegacyLayout();
     }
 
     @PrePersist
     private void setDefaultMonitorLayout() {
         if (monitorLayout == null) {
             monitorLayout = MonitorLayout.STANDARD_4_GRAPHS;
+        }
+        if (monitorSettings == null) {
+            monitorSettings = RoomMonitorSettings.forLayout(monitorLayout);
         }
     }
 }
