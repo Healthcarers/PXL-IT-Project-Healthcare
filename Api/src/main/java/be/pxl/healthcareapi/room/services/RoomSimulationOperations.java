@@ -16,6 +16,8 @@ public interface RoomSimulationOperations {
 
     RhythmInfo getRhythm(String code, UUID userId);
 
+    RoomSimulationService.StreamState getActiveStreamState(String code, UUID userId);
+
     RoomSimulationService.State load(String code, UUID userId, UUID scenarioId);
 
     RoomSimulationService.State control(String code, UUID userId, RoomSimulationService.Action action);

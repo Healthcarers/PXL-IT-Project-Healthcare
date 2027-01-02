@@ -5,8 +5,10 @@ import be.pxl.healthcareapi.room.services.RoomSimulationOperations;
 import be.pxl.healthcareapi.room.services.RoomSimulationService;
 import be.pxl.healthcareapi.vitals.domein.VitalsSnapshot;
 import be.pxl.healthcareapi.vitals.domein.rhythm.RhythmType;
+import be.pxl.healthcareapi.vitals.domein.waveforms.TwelveLeadEcgGenerator;
 import be.pxl.healthcareapi.vitals.dto.RhythmInfo;
 import be.pxl.healthcareapi.vitals.dto.VitalsResponse;
+import be.pxl.healthcareapi.vitals.services.TwelveLeadRecorder;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -18,6 +20,8 @@ import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequ
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.mockito.Mockito.verify;
@@ -30,7 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(RoomSimulationController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, TwelveLeadEcgGenerator.class})
 class RoomSimulationControllerTest {
 
     private final UUID userId = UUID.randomUUID();
@@ -40,6 +44,9 @@ class RoomSimulationControllerTest {
 
     @MockitoBean
     private RoomSimulationOperations simulations;
+
+    @MockitoBean
+    private TwelveLeadRecorder twelveLeadRecorder;
 
     @MockitoBean
     private JwtDecoder jwtDecoder;
@@ -121,5 +128,35 @@ class RoomSimulationControllerTest {
                 .andExpect(jsonPath("$.rhythm.defaultBpm").value(75.0));
 
         verify(simulations).updateRhythm("ABC123", userId, RhythmType.SINUS);
+    }
+
+    @Test
+    void captureTwelveLeadEcgRequiresAuthAndHandlesReadyVsActive() throws Exception {
+        mockMvc.perform(get("/api/rooms/ABC123/ecg/12-lead"))
+                .andExpect(status().isUnauthorized());
+
+        when(simulations.getActiveStreamState("ABC123", userId)).thenReturn(null);
+        mockMvc.perform(get("/api/rooms/ABC123/ecg/12-lead").with(cursistJwt()))
+                .andExpect(status().isNoContent());
+
+        when(simulations.getActiveStreamState("ABC123", userId))
+                .thenReturn(new RoomSimulationService.StreamState(VitalsSnapshot.defaults(), RhythmType.SINUS));
+        when(twelveLeadRecorder.snapshot("ABC123")).thenReturn(Optional.empty());
+        mockMvc.perform(get("/api/rooms/ABC123/ecg/12-lead").with(cursistJwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sampleRate").value(250))
+                .andExpect(jsonPath("$.durationSeconds").value(10.0))
+                .andExpect(jsonPath("$.heartRate").value(75.0))
+                .andExpect(jsonPath("$.leads.I.length()").value(2500))
+                .andExpect(jsonPath("$.leads.II.length()").value(2500))
+                .andExpect(jsonPath("$.leads.aVR.length()").value(2500))
+                .andExpect(jsonPath("$.leads.V6.length()").value(2500));
+
+        var recorded = new TwelveLeadEcgGenerator()
+                .generate(VitalsSnapshot.defaults().withHeartRate(112.0), RhythmType.SINUS, 7L, Instant.EPOCH);
+        when(twelveLeadRecorder.snapshot("ABC123")).thenReturn(Optional.of(recorded));
+        mockMvc.perform(get("/api/rooms/ABC123/ecg/12-lead").with(cursistJwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.heartRate").value(112.0));
     }
 }
