@@ -12,6 +12,10 @@ import {
   createDefaultMonitorSettings,
   type MonitorSettings,
 } from "../../room/types/room.ts";
+import {
+  resetChannelActive,
+  useChannelActive,
+} from "../../../websocket/useChannelActive.ts";
 import CursistDashboard from "./CursistDashboard.vue";
 
 const { subscribeTopicMock } = vi.hoisted(() => ({
@@ -41,6 +45,7 @@ describe("CursistDashboard.vue", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     vi.restoreAllMocks();
+    resetChannelActive();
     subscribeTopicMock.mockClear();
     vi.spyOn(useMonitorSettingsStore(), "loadSettings").mockResolvedValue(
       createDefaultMonitorSettings(),
@@ -182,6 +187,30 @@ describe("CursistDashboard.vue", () => {
       energyJoules: 150,
       roomCode: "RM42",
     });
+    wrapper.unmount();
+  });
+
+  it("resets chart visibility when entering a room and when its room code changes", async () => {
+    const ecg = useChannelActive("ecg");
+    const spo2 = useChannelActive("spo2");
+    ecg.active.value = true;
+    spo2.active.value = true;
+
+    const wrapper = mount(CursistDashboard, {
+      props: { roomCode: "RM42" },
+    });
+    await vi.dynamicImportSettled();
+    await flushPromises();
+
+    expect(ecg.active.value).toBe(false);
+    expect(spo2.active.value).toBe(false);
+
+    ecg.active.value = true;
+    spo2.active.value = true;
+    await wrapper.setProps({ roomCode: "RM43" });
+
+    expect(ecg.active.value).toBe(false);
+    expect(spo2.active.value).toBe(false);
     wrapper.unmount();
   });
 

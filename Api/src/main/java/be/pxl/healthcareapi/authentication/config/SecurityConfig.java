@@ -77,7 +77,7 @@ public class SecurityConfig {
 
                         // Roomgegevens bekijken
                         .requestMatchers(HttpMethod.GET, "/api/rooms/**")
-                        .permitAll()
+                        .hasAnyRole("LECTOR", "CURSIST")
 
                         .requestMatchers(HttpMethod.POST, "/api/defibrillator/shock")
                         .hasRole("CURSIST")

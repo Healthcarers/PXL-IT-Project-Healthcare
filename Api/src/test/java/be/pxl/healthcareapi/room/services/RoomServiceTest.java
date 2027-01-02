@@ -4,8 +4,10 @@ package be.pxl.healthcareapi.room.services;
 import be.pxl.healthcareapi.room.domein.Room;
 import be.pxl.healthcareapi.room.domein.RoomParticipant;
 import be.pxl.healthcareapi.room.domein.RoomStatus;
+import be.pxl.healthcareapi.room.dto.RoomParticipantResponse;
 import be.pxl.healthcareapi.room.dto.RoomResponse;
 import be.pxl.healthcareapi.exception.NotFoundException;
+import be.pxl.healthcareapi.authentication.domein.Person;
 import be.pxl.healthcareapi.authentication.repository.PersonRepository;
 import be.pxl.healthcareapi.room.repository.RoomParticipantRepository;
 import be.pxl.healthcareapi.room.repository.RoomRepository;
@@ -19,6 +21,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -467,5 +470,76 @@ class RoomServiceTest {
         assertNotNull(result.getJoinedAt());
 
         verify(roomParticipantRepository).save(any(RoomParticipant.class));
+    }
+
+    @Test
+    void getRoomParticipantsReturnsListForOwner() {
+        UUID roomId = UUID.randomUUID();
+        UUID participantUserId = UUID.randomUUID();
+        Room room = new Room("ABC123", "Test room", ownerId);
+        ReflectionTestUtils.setField(room, "id", roomId);
+
+        RoomParticipant participant = new RoomParticipant(room, participantUserId);
+        Person person = mock(Person.class);
+        when(person.getId()).thenReturn(participantUserId);
+        when(person.getFirstname()).thenReturn("Ada");
+        when(person.getLastname()).thenReturn("Lovelace");
+
+        when(roomRepository.findByCode("ABC123")).thenReturn(Optional.of(room));
+        when(roomParticipantRepository.findByRoomId(roomId)).thenReturn(List.of(participant));
+        when(personRepository.findAllById(List.of(participantUserId))).thenReturn(List.of(person));
+
+        List<RoomParticipantResponse> result = roomService.getRoomParticipants("ABC123", ownerId);
+
+        assertEquals(1, result.size());
+        assertEquals(participantUserId, result.getFirst().userId());
+        assertEquals("Ada", result.getFirst().firstname());
+        assertEquals("Lovelace", result.getFirst().lastname());
+        verify(roomParticipantRepository, never()).existsByRoomIdAndUserId(any(), any());
+    }
+
+    @Test
+    void getRoomParticipantsReturnsListForJoinedParticipant() {
+        UUID roomId = UUID.randomUUID();
+        UUID memberId = UUID.randomUUID();
+        Room room = new Room("ABC123", "Test room", ownerId);
+        ReflectionTestUtils.setField(room, "id", roomId);
+
+        RoomParticipant participant = new RoomParticipant(room, memberId);
+        Person person = mock(Person.class);
+        when(person.getId()).thenReturn(memberId);
+        when(person.getFirstname()).thenReturn("Alan");
+        when(person.getLastname()).thenReturn("Turing");
+
+        when(roomRepository.findByCode("ABC123")).thenReturn(Optional.of(room));
+        when(roomParticipantRepository.existsByRoomIdAndUserId(roomId, memberId)).thenReturn(true);
+        when(roomParticipantRepository.findByRoomId(roomId)).thenReturn(List.of(participant));
+        when(personRepository.findAllById(List.of(memberId))).thenReturn(List.of(person));
+
+        List<RoomParticipantResponse> result = roomService.getRoomParticipants("ABC123", memberId);
+
+        assertEquals(1, result.size());
+        assertEquals(memberId, result.getFirst().userId());
+        assertEquals("Alan", result.getFirst().firstname());
+        assertEquals("Turing", result.getFirst().lastname());
+    }
+
+    @Test
+    void getRoomParticipantsRejectsNonMember() {
+        UUID roomId = UUID.randomUUID();
+        UUID outsiderId = UUID.randomUUID();
+        Room room = new Room("ABC123", "Test room", ownerId);
+        ReflectionTestUtils.setField(room, "id", roomId);
+
+        when(roomRepository.findByCode("ABC123")).thenReturn(Optional.of(room));
+        when(roomParticipantRepository.existsByRoomIdAndUserId(roomId, outsiderId)).thenReturn(false);
+
+        assertThrows(
+                org.springframework.security.access.AccessDeniedException.class,
+                () -> roomService.getRoomParticipants("ABC123", outsiderId)
+        );
+
+        verify(roomParticipantRepository, never()).findByRoomId(any());
+        verifyNoInteractions(personRepository);
     }
 }

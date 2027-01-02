@@ -138,8 +138,9 @@ public class RoomService {
         return roomParticipantRepository.save(participant);
     }
 
-    public List<RoomParticipantResponse> getRoomParticipants(String code) {
+    public List<RoomParticipantResponse> getRoomParticipants(String code, UUID userId) {
         Room room = getRoomByCode(code);
+        requireMember(room, userId);
 
         List<RoomParticipant> participants =
                 roomParticipantRepository.findByRoomId(room.getId());
@@ -218,6 +219,13 @@ public class RoomService {
     private Room findRoomForUpdate(String code) {
         return roomRepository.findForUpdate(code.toUpperCase())
                 .orElseThrow(() -> new NotFoundException("Room niet gevonden: " + code));
+    }
+
+    private void requireMember(Room room, UUID userId) {
+        if (userId == null || (!room.getOwnerId().equals(userId)
+                && !roomParticipantRepository.existsByRoomIdAndUserId(room.getId(), userId))) {
+            throw new AccessDeniedException("Alleen deelnemers of de host kunnen de deelnemerslijst bekijken.");
+        }
     }
 
     private static void requireScenarioAccess(UUID ownerId, UUID userId) {

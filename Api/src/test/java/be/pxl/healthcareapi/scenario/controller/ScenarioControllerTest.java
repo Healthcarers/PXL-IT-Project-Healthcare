@@ -297,6 +297,32 @@ class ScenarioControllerTest {
     }
 
     @Test
+    void rejectsDiastolicPressureEqualToOrHigherThanSystolic() throws Exception {
+        var lector = auth("LECTOR", UUID.randomUUID());
+        for (String invalid : new String[]{
+                SCENARIO.replace("\"diasIbp\": 76", "\"diasIbp\": 118"),
+                SCENARIO.replace("\"diasIbp\": 76", "\"diasIbp\": 130")
+        }) {
+            mockMvc.perform(post(SCENARIOS).with(lector).contentType(MediaType.APPLICATION_JSON).content(invalid))
+                    .andExpect(status().isBadRequest());
+        }
+
+        var id = createScenario(lector);
+        var draftBody = SCENARIO.replace("\"name\":", "\"status\": \"DRAFT\", \"name\":");
+        mockMvc.perform(put(SCENARIOS + "/{id}", id).with(lector).contentType(MediaType.APPLICATION_JSON)
+                        .content(draftBody.replace("\"diasIbp\": 76", "\"diasIbp\": 130")))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void allowsZeroBloodPressureForCardiacArrestScenario() throws Exception {
+        var lector = auth("LECTOR", UUID.randomUUID());
+        var arrest = SCENARIO.replace("\"sysIbp\": 118, \"diasIbp\": 76", "\"sysIbp\": 0, \"diasIbp\": 0");
+        mockMvc.perform(post(SCENARIOS).with(lector).contentType(MediaType.APPLICATION_JSON).content(arrest))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
     void requiresExactlyOneExplicitResultPerFeedbackItem() throws Exception {
         var lector = auth("LECTOR", UUID.randomUUID());
         var scenarioId = createScenario(lector);

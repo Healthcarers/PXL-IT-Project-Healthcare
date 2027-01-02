@@ -16,3 +16,9 @@ export function useChannelActive(channel: string) {
 
     return { active, toggle };
 }
+
+export function resetChannelActive(): void {
+    for (const channel of Object.keys(channelState)) {
+        channelState[channel] = false;
+    }
+}

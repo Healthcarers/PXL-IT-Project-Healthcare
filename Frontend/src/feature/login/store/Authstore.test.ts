@@ -87,6 +87,28 @@ describe("Authstore", () => {
       expect(store.personRegistration.email).toBe("test@example.com");
     });
 
+    it("maakt alle velden van personRegistration leeg via resetPersonRegistration", () => {
+      // Arrange
+      const store = useAuthStore();
+      store.personRegistration.firstname = "test";
+      store.personRegistration.lastname = "testje";
+      store.personRegistration.email = "test@example.com";
+      store.personRegistration.password = "password123";
+      store.personRegistration.passwordRepeated = "password123";
+
+      // Act
+      store.resetPersonRegistration();
+
+      // Assert
+      expect(store.personRegistration).toEqual({
+        firstname: "",
+        lastname: "",
+        email: "",
+        password: "",
+        passwordRepeated: "",
+      });
+    });
+
     it.each([
       ["validatie", "Voornaam moet minstens 2 tekens lang zijn"],
       [

@@ -187,11 +187,11 @@ class RoomControllerTest {
                 LocalDateTime.now()
         );
 
-        when(roomService.getRoomParticipants("ABC123"))
+        when(roomService.getRoomParticipants("ABC123", ownerId))
                 .thenReturn(List.of(participant));
 
         mockMvc.perform(get("/api/rooms/ABC123/members")
-                        .with(user("testuser"))
+                        .with(jwt().jwt(jwt -> jwt.subject(ownerId.toString())))
                         .with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(participantId.toString()))
@@ -203,11 +203,11 @@ class RoomControllerTest {
 
     @Test
     void getRoomParticipantsReturnsEmptyList() throws Exception {
-        when(roomService.getRoomParticipants("ABC123"))
+        when(roomService.getRoomParticipants("ABC123", ownerId))
                 .thenReturn(List.of());
 
         mockMvc.perform(get("/api/rooms/ABC123/members")
-                        .with(user("testuser")))
+                        .with(jwt().jwt(jwt -> jwt.subject(ownerId.toString()))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(0));
     }
@@ -513,14 +513,24 @@ class RoomControllerTest {
 
     @Test
     void getRoomParticipantsWhenRoomDoesNotExistReturnsNotFound() throws Exception {
-        when(roomService.getRoomParticipants("UNKNOWN"))
+        when(roomService.getRoomParticipants("UNKNOWN", ownerId))
                 .thenThrow(new NotFoundException(
                         "Room niet gevonden: UNKNOWN"
                 ));
 
         mockMvc.perform(get("/api/rooms/UNKNOWN/members")
-                        .with(user("testuser")))
+                        .with(jwt().jwt(jwt -> jwt.subject(ownerId.toString()))))
                 .andExpect(status().isNotFound())
                 .andExpect(content().string("Room niet gevonden: UNKNOWN"));
+    }
+
+    @Test
+    void getRoomParticipantsWithInvalidUserIdReturnsBadRequest() throws Exception {
+        mockMvc.perform(get("/api/rooms/ABC123/members")
+                        .with(jwt().jwt(jwt -> jwt.subject("invalid-uuid"))))
+                .andExpect(status().isBadRequest());
+
+        verify(roomService, never())
+                .getRoomParticipants(anyString(), any(UUID.class));
     }
 }

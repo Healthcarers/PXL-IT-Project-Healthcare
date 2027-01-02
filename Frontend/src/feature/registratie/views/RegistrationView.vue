@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { onUnmounted } from "vue";
 import { useAuthStore } from "../../login/store/Authstore.ts";
 import router from "../../../router/index.ts";
 import SplashScreenComponent from "../component/SplashScreenComponent.vue";
@@ -26,6 +27,11 @@ async function register() {
 function redirectToLogin() {
   router.push("/login");
 }
+
+onUnmounted(() => {
+  store.resetPersonRegistration();
+  store.error = null;
+});
 
 function checkPersonFields(): boolean {
   const person = store.personRegistration;

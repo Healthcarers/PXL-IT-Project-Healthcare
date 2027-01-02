@@ -309,4 +309,111 @@ describe("RoomView", () => {
 
     wrapper.unmount();
   });
+
+  it("stuurt de gebruiker terug naar room joinen wanneer de room niet beschikbaar is", async () => {
+    currentRoom.value = null;
+
+    const wrapper = mountView();
+    await flushPromises();
+
+    await findButton(wrapper, "Ga terug").trigger("click");
+    await flushPromises();
+
+    expect(clearRoomMock).toHaveBeenCalledOnce();
+    expect(replaceMock).toHaveBeenCalledExactlyOnceWith({ name: "home" });
+
+    wrapper.unmount();
+  });
+
+  it("toont een melding zonder foutbanner wanneer een niet-deelnemende cursist 403 krijgt op de deelnemerslijst", async () => {
+    authPerson = { id: "user-3", role: "CURSIST" };
+    vi.mocked(useAuthStore).mockReturnValue({
+      person: authPerson,
+      isAuthenticated: isAuthenticatedMock,
+    } as unknown as ReturnType<typeof useAuthStore>);
+
+    loadParticipantsMock.mockImplementation(async () => {
+      const forbidden = new Error(
+        "Aanvraag mislukt (403): Alleen deelnemers of de host kunnen de deelnemerslijst bekijken.",
+      );
+      error.value = forbidden.message;
+      throw forbidden;
+    });
+
+    const wrapper = mountView();
+    await flushPromises();
+
+    expect(participants.value).toEqual([]);
+    expect(error.value).toBeNull();
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    expect(wrapper.text()).toContain(
+      "Neem deel aan deze room om de deelnemers te zien.",
+    );
+    expect(wrapper.text()).toContain("Deelnemen aan room");
+    expect(wrapper.text()).toContain("Totaal deelnemers");
+    expect(wrapper.text()).toContain(String(mockRoom.participantCount));
+
+    wrapper.unmount();
+  });
+
+  it("toont Room niet beschikbaar zonder gegevens van de vorige room bij een ongeldige roomcode", async () => {
+    authPerson = { id: "user-3", role: "CURSIST" };
+    vi.mocked(useAuthStore).mockReturnValue({
+      person: authPerson,
+      isAuthenticated: isAuthenticatedMock,
+    } as unknown as ReturnType<typeof useAuthStore>);
+
+    currentRoom.value = mockRoom;
+    loadRoomMock.mockImplementation(async () => {
+      currentRoom.value = null;
+      participants.value = [];
+      error.value = "Room niet gevonden";
+      throw new Error("Room niet gevonden");
+    });
+
+    const wrapper = mountView("ZZZZZZ");
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Room niet beschikbaar");
+    expect(wrapper.text()).toContain("Ga terug");
+    expect(wrapper.text()).not.toContain("Testroom");
+    expect(wrapper.text()).not.toContain("ABC123");
+    expect(wrapper.text()).not.toContain("Deelnemen aan room");
+
+    wrapper.unmount();
+  });
+
+  it("blijft deelnemer na één mislukte statuscheck en gaat bij de start naar de monitor", async () => {
+    vi.useFakeTimers();
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(useAuthStore).mockReturnValue({
+      person: { id: participant.userId, role: "CURSIST" },
+    } as ReturnType<typeof useAuthStore>);
+
+    loadRoomMock
+      .mockResolvedValueOnce(mockRoom)
+      .mockRejectedValueOnce(new Error("Netwerkfout"))
+      .mockResolvedValueOnce({ ...mockRoom, status: "STARTED" });
+
+    const wrapper = mountView();
+    try {
+      await flushPromises();
+
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(wrapper.text()).toContain("Je neemt deel aan deze room.");
+      expect(wrapper.text()).not.toContain("Room niet beschikbaar");
+      expect(wrapper.text()).not.toContain("Deelnemen aan room");
+      expect(pushMock).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(pushMock).toHaveBeenCalledExactlyOnceWith({
+        name: "monitor",
+        query: { code: "ABC123" },
+      });
+    } finally {
+      errorSpy.mockRestore();
+      wrapper.unmount();
+      vi.useRealTimers();
+    }
+  });
 });
