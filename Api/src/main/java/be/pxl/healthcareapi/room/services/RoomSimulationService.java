@@ -97,6 +97,17 @@ public class RoomSimulationService implements RoomSimulationOperations {
 
     @Transactional(readOnly = true)
     @Override
+    public StreamState getActiveStreamState(String code, UUID userId) {
+        Room room = startedRoom(code);
+        requireMember(room, userId);
+        RoomSimulationSession session = session(room);
+        synchronized (session) {
+            return session.status == Status.READY ? null : new StreamState(session.vitals, session.rhythm);
+        }
+    }
+
+    @Transactional(readOnly = true)
+    @Override
     public State load(String code, UUID userId, UUID scenarioId) {
         Room room = hostRoom(code, userId);
         if (scenarioId == null) throw new IllegalArgumentException("scenarioId is verplicht");

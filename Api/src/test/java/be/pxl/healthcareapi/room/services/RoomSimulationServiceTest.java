@@ -413,6 +413,24 @@ class RoomSimulationServiceTest {
         assertThat(service.streamingStates().get("ABC123").rhythm()).isEqualTo(RhythmType.SINUS);
     }
 
+    @Test
+    void getActiveStreamStateReturnsNullWhenReadyAndReturnsActiveStateForMembers() {
+        UUID learner = UUID.randomUUID();
+        UUID outsider = UUID.randomUUID();
+        when(participants.existsByRoomIdAndUserId(room.getId(), learner)).thenReturn(true);
+        when(participants.existsByRoomIdAndUserId(room.getId(), outsider)).thenReturn(false);
+
+        assertThat(service.getActiveStreamState("ABC123", learner)).isNull();
+        assertThatThrownBy(() -> service.getActiveStreamState("ABC123", outsider))
+                .isInstanceOf(AccessDeniedException.class);
+
+        service.control("ABC123", owner, START);
+        var state = service.getActiveStreamState("ABC123", learner);
+        assertThat(state).isNotNull();
+        assertThat(state.rhythm()).isEqualTo(RhythmType.SINUS);
+        assertThat(state.vitals().heartRate()).isEqualTo(initial.heartRate());
+    }
+
     private Room room(String code, Scenario scenario) {
         var result = new Room(code, "Simulatie", owner);
         ReflectionTestUtils.setField(result, "id", UUID.randomUUID());

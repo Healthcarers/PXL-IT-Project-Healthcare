@@ -4,6 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h, ref } from "vue";
 import * as defibAudio from "../../defibrillator/services/defibAudio.ts";
 import { defibrillatorService } from "../../defibrillator/services/defibrillatorService.ts";
+import {
+  ECG_ACQUISITION_DURATION_MS,
+  roomSimulationService,
+  type EcgLeadKey,
+  type TwelveLeadEcgCapture,
+} from "../../room/services/roomSimulationService.ts";
 import { provideMonitorRoom } from "../../room/composable/useMonitorRoom.ts";
 import { CHARGE_DURATION_MS, useDefibStore } from "../../defibrillator/stores/defibStore.ts";
 import { useRoomStore } from "../../room/stores/roomStore.ts";
@@ -201,6 +207,120 @@ describe("CursistDashboard.vue", () => {
       energyJoules: 150,
       roomCode: "PR38RM",
     });
+    wrapper.unmount();
+  });
+
+  it("runs a real 10-second 12-lead ECG acquisition via inline countdown and lets cursist view latest capture during a new recording", async () => {
+    vi.useFakeTimers();
+    const keys: EcgLeadKey[] = [
+      "I", "II", "III", "aVR", "aVL", "aVF", "V1", "V2", "V3", "V4", "V5", "V6",
+    ];
+    const makeCapture = (heartRate: number): TwelveLeadEcgCapture => ({
+      sampleRate: 250,
+      durationSeconds: 10,
+      heartRate,
+      capturedAt: "2027-01-02T01:30:00Z",
+      leads: Object.fromEntries(
+        keys.map((k) => [k, new Array<number>(2500).fill(0)]),
+      ) as Record<EcgLeadKey, number[]>,
+    });
+
+    const activeSpy = vi
+      .spyOn(roomSimulationService, "isSimulationActive")
+      .mockResolvedValue(true);
+    const captureSpy = vi
+      .spyOn(roomSimulationService, "captureTwelveLeadEcg")
+      .mockResolvedValueOnce(makeCapture(75))
+      .mockResolvedValueOnce(makeCapture(120));
+
+    const wrapper = mount(CursistDashboard, {
+      props: { roomCode: "RM42" },
+    });
+    await vi.dynamicImportSettled();
+    await flushPromises();
+
+    const recordBtn = wrapper.get('[data-testid="capture-12-lead"]');
+    const viewBtn = wrapper.get('[data-testid="view-12-lead"]');
+    expect(recordBtn.text()).toBe("12-lead opnemen");
+    expect(viewBtn.attributes("disabled")).toBeDefined();
+
+    // Start charging defibrillator, then start 10-second 12-lead recording
+    await wrapper.get('[data-testid="toggle-defibrillator"]').trigger("click");
+    await wrapper.get('[data-testid="charge-button"]').trigger("click");
+    await recordBtn.trigger("click");
+    await flushPromises();
+
+    expect(activeSpy).toHaveBeenCalledWith("RM42");
+    expect(recordBtn.text()).toBe("Opnemen (10 s)");
+    expect(recordBtn.attributes("disabled")).toBeDefined();
+    expect(wrapper.find('[data-testid="twelve-lead-modal"]').exists()).toBe(false);
+    expect(captureSpy).not.toHaveBeenCalled();
+
+    // Charge finishes cleanly while 12-lead acquisition is still counting down
+    await vi.advanceTimersByTimeAsync(CHARGE_DURATION_MS);
+    expect(wrapper.get('[data-testid="charge-status"]').text()).toBe(
+      "Status: geladen (150 J)",
+    );
+    expect(captureSpy).not.toHaveBeenCalled();
+
+    // Finish first 10-second recording; modal opens with HF 75 bpm
+    await vi.advanceTimersByTimeAsync(ECG_ACQUISITION_DURATION_MS - CHARGE_DURATION_MS);
+    await flushPromises();
+
+    expect(captureSpy).toHaveBeenCalledTimes(1);
+    expect(recordBtn.text()).toBe("12-lead opnemen");
+    expect(viewBtn.attributes("disabled")).toBeUndefined();
+    expect(wrapper.get('[data-testid="twelve-lead-meta"]').text()).toContain("HF: 75 bpm");
+
+    // Close modal, start a second recording, and reopen modal mid-recording to keep viewing first capture
+    await wrapper.get('[data-testid="twelve-lead-close"]').trigger("click");
+    expect(wrapper.find('[data-testid="twelve-lead-modal"]').exists()).toBe(false);
+
+    await recordBtn.trigger("click");
+    await flushPromises();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(recordBtn.text()).toBe("Opnemen (7 s)");
+
+    await viewBtn.trigger("click");
+    expect(wrapper.find('[data-testid="twelve-lead-modal"]').exists()).toBe(true);
+    expect(wrapper.get('[data-testid="twelve-lead-meta"]').text()).toContain("HF: 75 bpm");
+    expect(wrapper.get('[data-testid="twelve-lead-recapture"]').text()).toBe("Opnemen (7 s)");
+
+    // When second 10-second recording completes, modal updates in place to HF 120 bpm
+    await vi.advanceTimersByTimeAsync(7000);
+    await flushPromises();
+    expect(captureSpy).toHaveBeenCalledTimes(2);
+    expect(wrapper.get('[data-testid="twelve-lead-meta"]').text()).toContain("HF: 120 bpm");
+    expect(wrapper.get('[data-testid="twelve-lead-recapture"]').text()).toBe("Nieuwe opname");
+
+    wrapper.unmount();
+  });
+
+  it("reports READY rooms immediately without waiting 10 seconds", async () => {
+    vi.useFakeTimers();
+    const activeSpy = vi
+      .spyOn(roomSimulationService, "isSimulationActive")
+      .mockResolvedValue(false);
+    const captureSpy = vi.spyOn(roomSimulationService, "captureTwelveLeadEcg");
+
+    const wrapper = mount(CursistDashboard, {
+      props: { roomCode: "RM42" },
+    });
+    await vi.dynamicImportSettled();
+    await flushPromises();
+
+    await wrapper.get('[data-testid="capture-12-lead"]').trigger("click");
+    await flushPromises();
+
+    expect(activeSpy).toHaveBeenCalledWith("RM42");
+    expect(wrapper.get('[data-testid="capture-12-lead"]').text()).toBe(
+      "12-lead opnemen",
+    );
+    expect(wrapper.get('[data-testid="twelve-lead-info"]').text()).toContain(
+      "nog niet gestart",
+    );
+    expect(captureSpy).not.toHaveBeenCalled();
+
     wrapper.unmount();
   });
 });

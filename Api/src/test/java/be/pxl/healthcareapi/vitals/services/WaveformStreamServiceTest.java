@@ -217,6 +217,46 @@ public class WaveformStreamServiceTest {
         assertThat(((WaveformChunk) flatSpo2Captor.getValue()).samples()).containsOnly(0.05);
     }
 
+    @Test
+    void recordsLiveTenSecondTwelveLeadWindowCapturingMidWindowRhythmChange() {
+        var sinusVitals = new VitalsSnapshot(75, 98, 15, 38, 1.0, 120, 80, 36.5);
+        var asystoleVitals = new VitalsSnapshot(0, 98, 15, 38, 1.0, 120, 80, 36.5);
+        var svc = service(new EcgSource());
+
+        // First 5 seconds: SINUS @ 75 bpm
+        when(simulations.streamingStates()).thenReturn(Map.of(
+                "ROOM1", new RoomSimulationService.StreamState(sinusVitals, RhythmType.SINUS)));
+        for (int tick = 0; tick < 200; tick++) { // 200 * 25 ms = 5.0 s
+            clock.addAndGet(25_000_000L);
+            svc.publishTick();
+        }
+
+        // Next 5 seconds: switch to ASYSTOLE
+        when(simulations.streamingStates()).thenReturn(Map.of(
+                "ROOM1", new RoomSimulationService.StreamState(asystoleVitals, RhythmType.ASYSTOLE)));
+        for (int tick = 0; tick < 200; tick++) { // 200 * 25 ms = 5.0 s
+            clock.addAndGet(25_000_000L);
+            svc.publishTick();
+        }
+
+        var snapshot = svc.snapshot("room1");
+        assertThat(snapshot).isPresent();
+        var ecg = snapshot.get();
+        assertThat(ecg.leads().get("II")).hasSize(2500);
+        assertThat(ecg.heartRate()).isBetween(35.0, 40.0);
+
+        double[] leadII = ecg.leads().get("II");
+        double firstHalfMax = Double.NEGATIVE_INFINITY;
+        for (int i = 0; i < 1250; i++) {
+            firstHalfMax = Math.max(firstHalfMax, leadII[i]);
+        }
+        assertThat(firstHalfMax).isGreaterThan(0.8);
+
+        for (int i = 1300; i < 2500; i++) {
+            assertThat(leadII[i]).isZero();
+        }
+    }
+
     private static double maxSample(double[] samples) {
         double max = Double.NEGATIVE_INFINITY;
         for (double s : samples) {
